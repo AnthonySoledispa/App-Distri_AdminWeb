@@ -1,13 +1,6 @@
 import { formatearFecha, formatearMoneda } from '../../utils/formato.js';
+import { ESTADOS_PEDIDO, TIPOS_PAGO } from '../../utils/pedidos.js';
 import Insignia from '../ui/Insignia.jsx';
-
-const ESTADOS_PEDIDO = {
-  pendiente: 'Pendiente',
-  despachado: 'Despachado',
-  entregado: 'Entregado',
-  cancelado: 'Cancelado',
-};
-const TIPOS_PAGO = { contado: 'Contado', credito: 'Crédito' };
 
 /** Historial de compras de una tienda (RF-24). Cada item: { pedido_id, numero, fecha, estado, tipo_pago, total, saldo }. */
 export default function TablaCompras({ compras, ocupado, vacioTexto }) {

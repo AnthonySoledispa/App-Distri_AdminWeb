@@ -1,4 +1,5 @@
 // Textos en español para el usuario, elegidos según el `codigo` del backend.
+import { formatearMoneda } from './formato.js';
 
 export const MENSAJES = {
   GENERICO: 'Ocurrió un error inesperado. Intente de nuevo.',
@@ -47,6 +48,9 @@ export const MENSAJES = {
   RUTA_INACTIVA: 'La ruta está inactiva. Elija otra.',
   RUTA_EN_USO: 'No se puede desactivar: hay tiendas activas asignadas a esta ruta.',
   CREDITO_INSUFICIENTE: 'El monto supera el crédito disponible de la tienda.',
+  PEDIDO_NO_ENCONTRADO: 'El pedido no existe.',
+  PEDIDO_NO_CANCELABLE: 'Solo un pedido pendiente puede cancelarse.',
+  TRANSICION_NO_PERMITIDA: 'El cambio de estado no está permitido para este pedido.',
 };
 
 export const CODIGOS_CLIENTES = [
@@ -59,6 +63,8 @@ export const CODIGOS_CLIENTES = [
   'RUTA_EN_USO',
   'CREDITO_INSUFICIENTE',
 ];
+
+export const CODIGOS_PEDIDOS = ['PEDIDO_NO_ENCONTRADO', 'PEDIDO_NO_CANCELABLE', 'TRANSICION_NO_PERMITIDA'];
 
 export const CODIGOS_INVENTARIO = [
   'UNIDAD_DUPLICADA',
@@ -132,8 +138,20 @@ export function mensajeError(e) {
       return e.detalles?.disponible !== undefined && e.detalles?.disponible !== null
         ? `Stock insuficiente. Disponible: ${e.detalles.disponible}.`
         : e.mensaje || MENSAJES.STOCK_INSUFICIENTE;
+    case 'CREDITO_INSUFICIENTE':
+      return e.detalles?.credito_disponible != null && e.detalles?.monto != null
+        ? `Crédito disponible: ${formatearMoneda(e.detalles.credito_disponible)}; total del pedido: ${formatearMoneda(e.detalles.monto)}.`
+        : MENSAJES.CREDITO_INSUFICIENTE;
+    case 'PRODUCTO_INACTIVO':
+      // Desde un pedido el backend indica el producto (detalles.producto_id) y el mensaje trae su nombre.
+      return e.detalles?.producto_id != null && e.mensaje ? e.mensaje : MENSAJES.PRODUCTO_INACTIVO;
     default:
-      if (CODIGOS_INVENTARIO.includes(e.codigo) || CODIGOS_CLIENTES.includes(e.codigo)) return MENSAJES[e.codigo];
+      if (
+        CODIGOS_INVENTARIO.includes(e.codigo) ||
+        CODIGOS_CLIENTES.includes(e.codigo) ||
+        CODIGOS_PEDIDOS.includes(e.codigo)
+      )
+        return MENSAJES[e.codigo];
       if (esServicioNoDisponible(e)) return MENSAJES.SERVICIO_NO_DISPONIBLE;
       return MENSAJES.GENERICO;
   }
