@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { entrarComoAdmin, hayCredenciales, iniciarSesionUI } from './credenciales.js';
+import { API } from './credenciales.js';
 import { crearClienteApi, estadoClienteApi, json, tiendaSimulada, tokenAdmin } from './datosClientes.js';
 import { crearProductoApi, datosBase } from './datosInventario.js';
 
@@ -221,6 +222,12 @@ test.describe('Nuevo pedido (RF-25 a RF-28)', () => {
     const posts = contarPost(page);
     await page.getByRole('button', { name: 'Crear pedido' }).click();
     await expect(page).toHaveURL(/\/pedidos\/\d+$/);
+    // Aviso de creación en la ficha; no reaparece al recargar.
+    await expect(page.getByRole('status').filter({ hasText: /Pedido PED-\d{6} creado\./ })).toBeVisible();
+    await expect(page.getByTestId('total-ficha')).toContainText(dinero('25,25'));
+    await page.reload();
+    await expect(page.getByRole('heading', { name: /^PED-\d{6}$/ })).toBeVisible();
+    await expect(page.getByText(/creado\.$/)).toHaveCount(0);
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ cliente_id: tienda.id, tipo_pago: 'contado' });
     expect(posts[0].lineas).toEqual([
@@ -445,5 +452,134 @@ test.describe('Nuevo pedido: el error del envío queda a la vista', () => {
     await expect(page.locator('.linea-pedido').nth(1)).toContainText('Disponible: 1');
     await expect(cantidad2).toBeFocused();
     await expect(page.locator('.linea-pedido').nth(1)).toBeInViewport();
+  });
+});
+
+// --- Ficha del pedido y cancelación (RF-29, RF-30, RB-06, D9) ---
+
+function detalleSimulado(n, extra = {}) {
+  const estado = extra.estado ?? 'pendiente';
+  return {
+    ...pedidoSimulado(n),
+    cliente_estado: 'activo',
+    observacion: 'Entregar por la tarde',
+    cancelable: estado === 'pendiente',
+    creado_por: 1,
+    actualizado_en: '2026-11-01T05:30:00.000Z',
+    lineas: [
+      { id: 1, producto_id: 1, producto_nombre: 'E2E Producto Simulado', unidad_abreviatura: 'u', cantidad: 2, precio_unitario: 6.25, subtotal: 12.5 },
+    ],
+    historial: [
+      { id: 1, estado_anterior: null, estado_nuevo: 'pendiente', motivo: null, usuario_id: 1, usuario_nombre: 'Admin Simulado', creado_en: '2026-11-01T05:30:00.000Z' },
+    ],
+    ...extra,
+  };
+}
+
+test.describe('Ficha del pedido y cancelación', () => {
+  test.skip(!hayCredenciales, 'Faltan credenciales de prueba (E2E_* o .env del backend).');
+
+  test('W90 (RB-06, RF-30, D9): cancelar exige motivo; con motivo el historial queda con 2 entradas', async ({ page, request }) => {
+    const { token, tienda, prodA } = await prepararDatos(request);
+    const r = await request.post(`${API}/pedidos`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { cliente_id: tienda.id, tipo_pago: 'contado', lineas: [{ producto_id: prodA.id, cantidad: 2 }] },
+    });
+    const pedido = (await r.json()).data;
+    await entrarComoAdmin(page, request, `/pedidos/${pedido.id}`);
+    await expect(page).toHaveTitle(`${pedido.numero} | DistriGO`);
+    await expect(page.getByRole('heading', { name: pedido.numero })).toBeVisible();
+    await expect(page.getByText('Pendiente').first()).toBeVisible();
+    await expect(page.getByRole('link', { name: tienda.nombre })).toHaveAttribute('href', `/tiendas/${tienda.id}`);
+    await expect(page.getByTestId('total-ficha')).toContainText(dinero('20,00'));
+    await expect(page.getByText('El despacho y la entrega se gestionarán en el módulo Despachos y rutas.')).toBeVisible();
+    const historial = page.getByRole('list', { name: 'Historial de estados' });
+    await expect(historial.getByRole('listitem')).toHaveCount(1);
+    await expect(historial.getByRole('listitem')).toContainText('Creado (Pendiente)');
+
+    const patches = [];
+    page.on('request', (q) => {
+      if (q.method() === 'PATCH' && /\/cancelar$/.test(q.url())) patches.push(q.postDataJSON());
+    });
+    await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+    const dialogo = page.getByRole('dialog');
+    await expect(dialogo.getByLabel('Motivo de la cancelación')).toBeVisible();
+
+    // Sin motivo y con motivo muy corto: error en el campo y sin PATCH.
+    await dialogo.getByRole('button', { name: 'Cancelar pedido' }).click();
+    await expect(dialogo.locator('.campo__error')).toHaveText('Indique el motivo de la cancelación.');
+    await expect(dialogo.getByLabel('Motivo de la cancelación')).toHaveAttribute('aria-invalid', 'true');
+    await dialogo.getByLabel('Motivo de la cancelación').fill('ab');
+    await dialogo.getByRole('button', { name: 'Cancelar pedido' }).click();
+    await expect(dialogo.locator('.campo__error')).toContainText('al menos 3');
+    await page.waitForTimeout(300);
+    expect(patches).toHaveLength(0);
+
+    await dialogo.getByLabel('Motivo de la cancelación').fill('  El cliente anuló la compra  ');
+    await dialogo.getByRole('button', { name: 'Cancelar pedido' }).click();
+    await expect(dialogo).toHaveCount(0);
+    expect(patches).toEqual([{ motivo: 'El cliente anuló la compra' }]);
+    await expect(page.getByText('Pedido cancelado.')).toBeVisible();
+    await expect(page.locator('.insignia--pedido-cancelado')).toHaveText('Cancelado');
+    await expect(page.getByRole('button', { name: 'Cancelar pedido' })).toHaveCount(0);
+    const items = historial.getByRole('listitem');
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).toContainText('Creado (Pendiente)');
+    await expect(items.nth(1)).toContainText('De Pendiente a Cancelado');
+    await expect(items.nth(1)).toContainText('El cliente anuló la compra');
+    await expect(items.nth(1)).toContainText(/\d{4}/);
+    await expect(items.nth(1)).not.toContainText('Usuario desconocido');
+  });
+
+  test('W91 (RB-06): un pedido despachado no se puede cancelar', async ({ page, request }) => {
+    await page.route(/\/api\/pedidos\/9101$/, (r) =>
+      r.fulfill(json({ ok: true, data: detalleSimulado(101, { estado: 'despachado', cancelable: false }) })));
+    await entrarComoAdmin(page, request, '/pedidos/9101');
+    await expect(page.getByRole('heading', { name: 'PED-009101' })).toBeVisible();
+    await expect(page.locator('.insignia--pedido-despachado')).toHaveText('Despachado');
+    await expect(page.getByRole('button', { name: 'Cancelar pedido' })).toHaveCount(0);
+    await expect(page.getByText('Entregar por la tarde')).toBeVisible();
+  });
+
+  test('W91b (RB-06): 409 PEDIDO_NO_CANCELABLE cierra el diálogo, avisa y recarga la ficha', async ({ page, request }) => {
+    let consultas = 0;
+    await page.route(/\/api\/pedidos\/9102$/, (r) => {
+      consultas += 1;
+      const despachado = consultas > 1;
+      return r.fulfill(json({ ok: true, data: detalleSimulado(102, despachado ? { estado: 'despachado', cancelable: false } : {}) }));
+    });
+    await page.route(/\/api\/pedidos\/9102\/cancelar$/, (r) =>
+      r.fulfill(json({ ok: false, codigo: 'PEDIDO_NO_CANCELABLE', mensaje: 'x', detalles: { estado: 'despachado' } }, 409)));
+    await entrarComoAdmin(page, request, '/pedidos/9102');
+    await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+    const dialogo = page.getByRole('dialog');
+    await dialogo.getByLabel('Motivo de la cancelación').fill('Motivo de prueba');
+    await dialogo.getByRole('button', { name: 'Cancelar pedido' }).click();
+    await expect(dialogo).toHaveCount(0);
+    await expect(page.getByText('Solo un pedido pendiente puede cancelarse.')).toBeVisible();
+    await expect(page.locator('.insignia--pedido-despachado')).toHaveText('Despachado');
+    await expect(page.getByRole('button', { name: 'Cancelar pedido' })).toHaveCount(0);
+    expect(consultas).toBe(2);
+  });
+
+  test('W94: pedido inexistente (404) o id inválido muestran "El pedido no existe."', async ({ page, request }) => {
+    await entrarComoAdmin(page, request, '/pedidos/999999999');
+    await expect(page.getByText('El pedido no existe.')).toBeVisible();
+    await page.getByRole('link', { name: 'Volver a pedidos' }).click();
+    await expect(page).toHaveURL(/\/pedidos$/);
+    await page.goto('/pedidos/abc');
+    await expect(page.getByText('El pedido no existe.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Volver a pedidos' })).toHaveAttribute('href', '/pedidos');
+  });
+
+  test('Ficha: un error 503 muestra Reintentar y recupera', async ({ page, request }) => {
+    await page.route(/\/api\/pedidos\/9103$/, (r) =>
+      r.fulfill(json({ ok: false, codigo: 'BD_NO_DISPONIBLE', mensaje: 'x' }, 503)));
+    await entrarComoAdmin(page, request, '/pedidos/9103');
+    await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+    await page.unroute(/\/api\/pedidos\/9103$/);
+    await page.route(/\/api\/pedidos\/9103$/, (r) => r.fulfill(json({ ok: true, data: detalleSimulado(103) })));
+    await page.getByRole('button', { name: 'Reintentar' }).click();
+    await expect(page.getByRole('heading', { name: 'PED-009103' })).toBeVisible();
   });
 });

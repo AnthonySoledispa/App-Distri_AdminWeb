@@ -180,3 +180,45 @@
     position: static;
   }
 }
+
+/* Ficha del pedido */
+.pedido-ficha__observacion {
+  grid-column: 1 / -1;
+}
+.pedido-ficha__observacion dd {
+  font-weight: 400;
+  white-space: pre-wrap;
+}
+.pedido-ficha__nota {
+  margin-top: var(--esp-4);
+  color: var(--color-texto-suave);
+  font-size: 0.875rem;
+}
+.tabla__total th,
+.tabla__total td {
+  font-weight: 700;
+  border-top: 2px solid var(--color-borde);
+}
+.tabla__total th {
+  text-align: right;
+}
+
+.historial-estados {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--esp-4);
+  border-left: 3px solid var(--color-borde);
+  display: grid;
+  gap: var(--esp-4);
+}
+.historial-estados__cambio {
+  font-weight: 600;
+}
+.historial-estados__meta {
+  color: var(--color-texto-suave);
+  font-size: 0.875rem;
+}
+.historial-estados__motivo {
+  margin-top: var(--esp-2);
+  overflow-wrap: anywhere;
+}

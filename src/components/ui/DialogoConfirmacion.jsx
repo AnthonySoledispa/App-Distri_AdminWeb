@@ -12,12 +12,14 @@ export default function DialogoConfirmacion({
   error,
   onConfirmar,
   onCancelar,
+  children,
 }) {
   return (
     <Modal titulo={titulo} onCerrar={onCancelar} bloqueado={enviando}>
       <div className="modal__cuerpo">
         {error && <Alerta tipo="error">{error}</Alerta>}
         <p>{mensaje}</p>
+        {children}
       </div>
       <div className="modal__pie">
         <Boton variante="secundario" onClick={onCancelar} disabled={enviando} data-foco-inicial>
