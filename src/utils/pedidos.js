@@ -54,6 +54,28 @@ const buscarProducto = (productosPorId, id) => {
 };
 
 const idValido = (v) => v !== '' && v !== null && v !== undefined && Number.isInteger(Number(v)) && Number(v) > 0;
+const textoVacio = (v) => v === null || v === undefined || String(v).trim() === '';
+
+export const MENSAJE_LINEAS_VACIAS = 'Complete o quite las líneas vacías';
+export const MENSAJE_COMPLETAR_LINEA = 'Complete la línea anterior para agregar otro producto';
+export const MENSAJE_SIN_PRODUCTOS = 'No hay más productos disponibles';
+
+/** Una línea vacía no tiene producto ni cantidad. */
+export const lineaVacia = (l) => textoVacio(l?.producto_id) && textoVacio(l?.cantidad);
+
+/**
+ * Motivo por el que no se puede agregar otra línea, o '' si se puede.
+ * productos: los activos que se pueden pedir. Orden: sin productos libres, última línea incompleta, máximo.
+ */
+export function motivoNoAgregar(lineas = [], productos = []) {
+  const elegidos = new Set(lineas.filter((l) => !textoVacio(l.producto_id)).map((l) => String(l.producto_id)));
+  const libres = productos.filter((p) => !elegidos.has(String(p.id))).length;
+  if (libres === 0) return MENSAJE_SIN_PRODUCTOS;
+  const ultima = lineas[lineas.length - 1];
+  if (ultima && (textoVacio(ultima.producto_id) || textoVacio(ultima.cantidad))) return MENSAJE_COMPLETAR_LINEA;
+  if (lineas.length >= MAX_LINEAS) return `Máximo ${MAX_LINEAS} productos por pedido.`;
+  return '';
+}
 
 /**
  * Valida el pedido antes de enviarlo. lineas: [{ producto_id, cantidad }] (cantidad número o texto);
@@ -107,7 +129,10 @@ export function validarPedido({ cliente_id, tipo_pago, lineas } = {}, productosP
     else todasOk = false;
   });
 
-  if (todasOk) {
+  // Con más de una línea, las vacías se señalan aparte: no se envían (el formulario no hace POST).
+  if (lista.length > 1 && lista.some(lineaVacia)) {
+    errores.lineas = MENSAJE_LINEAS_VACIAS;
+  } else if (todasOk) {
     const total = totalPedido(subtotales);
     if (total <= 0) errores.lineas = 'El total del pedido debe ser mayor que cero.';
     else if (total > MAX_TOTAL) errores.lineas = 'El total del pedido es demasiado grande.';

@@ -1,0 +1,182 @@
+/* Módulo 4: pedidos. Solo variables de color existentes. */
+
+.pedido-nuevo {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+  gap: var(--esp-6);
+  align-items: start;
+}
+.pedido-nuevo__principal,
+.pedido-nuevo__lateral {
+  display: grid;
+  gap: var(--esp-4);
+}
+.pedido-nuevo__lateral {
+  position: sticky;
+  top: var(--esp-4);
+}
+.pedido-nuevo__pie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+}
+
+.tarjeta-pedido {
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  padding: var(--esp-6);
+  display: grid;
+  gap: var(--esp-4);
+}
+.tarjeta-pedido h3 {
+  font-family: var(--fuente-titulo);
+  font-size: 1.25rem;
+}
+
+.grupo-radios {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: var(--esp-2);
+}
+.grupo-radios legend {
+  padding: 0;
+  margin-bottom: var(--esp-2);
+  font-weight: 600;
+}
+.grupo-radios__opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-6);
+}
+.grupo-radios__opcion {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  cursor: pointer;
+}
+.grupo-radios__opcion input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-principal);
+}
+
+/* La línea se adapta al ancho de la lista (container query), no al de la ventana:
+   el panel lateral y el menú cambian el espacio disponible. */
+.lineas-pedido {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--esp-4);
+  container-type: inline-size;
+  container-name: lineas-pedido;
+}
+/* Ancho de sobra: producto, cantidad, subtotal y quitar en una fila. El producto nunca baja de
+   20rem para que se lea "Nombre — $precio / unidad — Disponible: N". */
+.linea-pedido {
+  display: grid;
+  grid-template-columns: minmax(20rem, 1fr) 9rem minmax(6rem, auto) auto;
+  grid-template-areas: 'producto cantidad subtotal quitar';
+  gap: var(--esp-4);
+  align-items: start;
+  padding: var(--esp-4);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-control);
+  background: var(--color-superficie-2);
+}
+.linea-pedido > * {
+  min-width: 0;
+}
+.linea-pedido > :nth-child(1) { grid-area: producto; }
+.linea-pedido > :nth-child(2) { grid-area: cantidad; }
+.linea-pedido > :nth-child(3) { grid-area: subtotal; }
+.linea-pedido > :nth-child(4) { grid-area: quitar; }
+.linea-pedido select,
+.linea-pedido input {
+  width: 100%;
+}
+.linea-pedido__subtotal {
+  display: grid;
+  gap: var(--esp-1);
+  padding-top: var(--esp-2);
+}
+.linea-pedido__subtotal strong {
+  font-size: 1.0625rem;
+}
+.linea-pedido__quitar {
+  align-self: start;
+  margin-top: 28px;
+}
+
+/* No caben en una fila: el producto ocupa toda la fila y cantidad, subtotal y quitar van debajo. */
+@container lineas-pedido (max-width: 46rem) {
+  .linea-pedido {
+    grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'producto producto producto'
+      'cantidad subtotal quitar';
+  }
+}
+/* Muy angosto: todo en una columna. */
+@container lineas-pedido (max-width: 24rem) {
+  .linea-pedido {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'producto' 'cantidad' 'subtotal' 'quitar';
+  }
+  .linea-pedido__subtotal {
+    padding-top: 0;
+    margin-bottom: var(--esp-2);
+  }
+  .linea-pedido__quitar {
+    margin-top: 0;
+    justify-self: start;
+  }
+}
+
+/* La alerta recibe el foco tras un error de envío; deja espacio por si hay cabecera fija. */
+.pedido-nuevo__alerta {
+  scroll-margin-top: var(--esp-6);
+}
+.pedido-nuevo__alerta:focus-visible {
+  outline: 3px solid var(--color-secundario);
+  outline-offset: 2px;
+}
+
+.lineas-pedido__agregar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+  margin-top: var(--esp-4);
+}
+
+.resumen-pedido__total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.resumen-pedido__nota {
+  color: var(--color-texto-suave);
+  font-size: 0.875rem;
+}
+.resumen-pedido__avisos {
+  display: grid;
+  gap: var(--esp-2);
+}
+
+/* Hasta ~1200px el resumen lateral baja debajo del formulario para dar ancho a las líneas. */
+@media (max-width: 1200px) {
+  .pedido-nuevo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pedido-nuevo__lateral {
+    position: static;
+  }
+}

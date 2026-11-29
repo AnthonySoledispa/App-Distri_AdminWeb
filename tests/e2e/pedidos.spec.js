@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { entrarComoAdmin, hayCredenciales, iniciarSesionUI } from './credenciales.js';
-import { json, tiendaSimulada } from './datosClientes.js';
+import { crearClienteApi, estadoClienteApi, json, tiendaSimulada, tokenAdmin } from './datosClientes.js';
+import { crearProductoApi, datosBase } from './datosInventario.js';
 
 const RUTA_PEDIDOS = /\/api\/pedidos(\?.*)?$/;
 const RUTA_CLIENTES = /\/api\/clientes(\?.*)?$/;
@@ -155,5 +156,294 @@ test.describe('Lista de pedidos (RF-31)', () => {
     await page.getByRole('button', { name: 'Reintentar' }).click();
     await expect(page.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
     await expect(page.getByRole('table', { name: 'Lista de pedidos' })).toBeVisible();
+  });
+});
+
+// --- Nuevo pedido (RF-25 a RF-28, RF-39): usa el backend de pruebas real con datos "E2E ..." ---
+
+const dinero = (n) => new RegExp(`\\$\\s?${n}`);
+
+/** Tienda y productos reales con stock; unidad entera y unidad decimal. */
+async function prepararDatos(request, { limite = 100, stockEntero = 20, stockDecimal = 10 } = {}) {
+  const token = await tokenAdmin(request);
+  const tienda = await crearClienteApi(request, token, { limite_credito: limite });
+  const entera = await datosBase(request, token);
+  const decimal = await datosBase(request, token, { decimales: true });
+  const prodA = await crearProductoApi(request, token, { ...entera, precio_venta: 10, stock_inicial: stockEntero });
+  const prodB = await crearProductoApi(request, token, { ...decimal, precio_venta: 3.5, stock_inicial: stockDecimal });
+  return { token, tienda, prodA, prodB };
+}
+
+async function irANuevo(page, request, consulta = '') {
+  await entrarComoAdmin(page, request, `/pedidos/nuevo${consulta}`);
+  await expect(page.getByRole('form', { name: 'Nuevo pedido' })).toBeVisible();
+}
+
+function contarPost(page) {
+  const posts = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && /\/api\/pedidos$/.test(r.url())) posts.push(r.postDataJSON());
+  });
+  return posts;
+}
+
+test.describe('Nuevo pedido (RF-25 a RF-28)', () => {
+  test.skip(!hayCredenciales, 'Faltan credenciales de prueba (E2E_* o .env del backend).');
+  test.describe.configure({ mode: 'serial' });
+
+  test('W85: pedido de contado con 2 líneas: subtotales y total, y navega a la ficha', async ({ page, request }) => {
+    const { tienda, prodA, prodB } = await prepararDatos(request);
+    await irANuevo(page, request);
+    await expect(page.getByText('Total calculado por el sistema')).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Contado' })).toBeChecked();
+
+    // Una línea vacía al inicio.
+    await expect(page.getByLabel('Producto 1')).toBeVisible();
+    await expect(page.getByLabel('Producto 2')).toHaveCount(0);
+
+    await page.getByLabel('Tienda').selectOption(String(tienda.id));
+    await expect(page.getByRole('region', { name: 'Crédito' })).toContainText(dinero('100,00'));
+
+    await page.getByLabel('Producto 1').selectOption(String(prodA.id));
+    await page.getByLabel(/^Cantidad 1/).fill('2');
+    await page.getByRole('button', { name: 'Agregar producto' }).click();
+    // El producto elegido en la línea 1 queda deshabilitado en la 2.
+    await expect(page.getByLabel('Producto 2').locator(`option[value="${prodA.id}"]`)).toBeDisabled();
+    await page.getByLabel('Producto 2').selectOption(String(prodB.id));
+    await page.getByLabel(/^Cantidad 2/).fill('1.5');
+    await expect(page.getByLabel(/^Cantidad 2/)).toHaveAttribute('step', '0.001');
+    await expect(page.getByLabel(/^Cantidad 1/)).toHaveAttribute('step', '1');
+
+    await expect(page.getByRole('listitem', { name: 'Línea 1' })).toContainText(dinero('20,00'));
+    await expect(page.getByRole('listitem', { name: 'Línea 2' })).toContainText(dinero('5,25'));
+    await expect(page.getByTestId('total-pedido')).toContainText(dinero('25,25'));
+
+    const posts = contarPost(page);
+    await page.getByRole('button', { name: 'Crear pedido' }).click();
+    await expect(page).toHaveURL(/\/pedidos\/\d+$/);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ cliente_id: tienda.id, tipo_pago: 'contado' });
+    expect(posts[0].lineas).toEqual([
+      { producto_id: prodA.id, cantidad: 2 },
+      { producto_id: prodB.id, cantidad: 1.5 },
+    ]);
+  });
+
+  test('W86: la validación local no envía y marca cada campo', async ({ page, request }) => {
+    const { tienda, prodA } = await prepararDatos(request);
+    await irANuevo(page, request);
+    const posts = contarPost(page);
+
+    await page.getByRole('button', { name: 'Crear pedido' }).click();
+    await expect(page.getByText('Seleccione una tienda.')).toBeVisible();
+    await expect(page.getByText('Seleccione un producto.')).toBeVisible();
+    await expect(page.getByLabel('Tienda')).toHaveAttribute('aria-invalid', 'true');
+
+    await page.getByLabel('Tienda').selectOption(String(tienda.id));
+    await page.getByLabel('Producto 1').selectOption(String(prodA.id));
+    await page.getByLabel(/^Cantidad 1/).fill('0');
+    await page.getByRole('button', { name: 'Crear pedido' }).click();
+    await expect(page.locator('.campo__error', { hasText: 'mayor que cero' })).toBeVisible();
+
+    await page.getByLabel(/^Cantidad 1/).fill('1.5');
+    await page.getByRole('button', { name: 'Crear pedido' }).click();
+    await expect(page.locator('.campo__error', { hasText: 'número entero' })).toBeVisible();
+    await expect(page.getByLabel(/^Cantidad 1/)).toHaveAttribute('aria-describedby', /error/);
+
+    await page.waitForTimeout(300);
+    expect(posts).toHaveLength(0);
+    await expect(page).toHaveURL(/\/pedidos\/nuevo$/);
+  });
+
+  test('W87 (CA-03, TP-03): stock insuficiente muestra "Disponible: N" en la línea y no navega', async ({ page, request }) => {
+    const { tienda, prodA } = await prepararDatos(request, { stockEntero: 3 });
+    await irANuevo(page, request);
+    await page.getByLabel('Tienda').selectOption(String(tienda.id));
+    await page.getByLabel('Producto 1').selectOption(String(prodA.id));
+    await page.getByLabel(/^Cantidad 1/).fill('5');
+    // Aviso naranja no bloqueante.
+    await expect(page.getByText(/supera el stock disponible/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Crear pedido' }).click();
+    const linea = page.getByRole('listitem', { name: 'Línea 1' });
+    await expect(linea.locator('.campo__error')).toContainText(/Disponible: 3 /);
+    await expect(page.getByRole('alert')).toContainText('Stock insuficiente. Disponible: 3');
+    await expect(page).toHaveURL(/\/pedidos\/nuevo$/);
+    await expect(page.getByRole('button', { name: 'Crear pedido' })).toBeEnabled();
+  });
+
+  test('W88 (CA-04, TP-04): crédito sobre el límite: alerta con disponible y monto, sin navegar', async ({ page, request }) => {
+    const { tienda, prodA } = await prepararDatos(request, { limite: 100, stockEntero: 50 });
+    await irANuevo(page, request);
+    await page.getByLabel('Tienda').selectOption(String(tienda.id));
+    await page.getByRole('radio', { name: 'Crédito' }).check();
+    await page.getByLabel('Producto 1').selectOption(String(prodA.id));
+    await page.getByLabel(/^Cantidad 1/).fill('15'); // 150 > 100
+    await expect(page.getByText(/supera el crédito disponible/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Crear pedido' }).click();
+    const alerta = page.getByRole('alert');
+    await expect(alerta).toContainText(dinero('100,00'));
+    await expect(alerta).toContainText(dinero('150,00'));
+    await expect(alerta).toContainText('Crédito disponible');
+    await expect(page).toHaveURL(/\/pedidos\/nuevo$/);
+
+    // Con el monto dentro del límite sí se crea.
+    await page.getByLabel(/^Cantidad 1/).fill('5');
+    await page.getByRole('button', { name: 'Crear pedido' }).click();
+    await expect(page).toHaveURL(/\/pedidos\/\d+$/);
+  });
+
+  test('W93: ?cliente_id= preselecciona la tienda activa; una inactiva avisa y no preselecciona', async ({ page, request }) => {
+    const { token, tienda } = await prepararDatos(request);
+    await irANuevo(page, request, `?cliente_id=${tienda.id}`);
+    await expect(page.getByLabel('Tienda')).toHaveValue(String(tienda.id));
+    await expect(page.getByRole('region', { name: 'Crédito' })).toBeVisible();
+
+    await estadoClienteApi(request, token, tienda.id, 'inactivo');
+    await page.goto(`/pedidos/nuevo?cliente_id=${tienda.id}`);
+    await expect(page.getByRole('form', { name: 'Nuevo pedido' })).toBeVisible();
+    await expect(page.getByText('La tienda indicada no existe o está inactiva.')).toBeVisible();
+    await expect(page.getByLabel('Tienda')).toHaveValue('');
+    await expect(page.getByLabel('Tienda').locator('option', { hasText: tienda.nombre })).toHaveCount(0);
+  });
+
+  test('Cancelar: sin productos vuelve a /pedidos; con productos pide confirmar', async ({ page, request }) => {
+    const { prodA } = await prepararDatos(request);
+    await irANuevo(page, request);
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/pedidos$/);
+
+    await page.goto('/pedidos/nuevo');
+    await page.getByLabel('Producto 1').selectOption(String(prodA.id));
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    const dialogo = page.getByRole('dialog');
+    await expect(dialogo).toBeVisible();
+    await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/pedidos\/nuevo$/);
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Descartar y salir' }).click();
+    await expect(page).toHaveURL(/\/pedidos$/);
+  });
+});
+
+test.describe('Nuevo pedido: no se agregan ni envían líneas vacías', () => {
+  test.skip(!hayCredenciales, 'Faltan credenciales de prueba (E2E_* o .env del backend).');
+
+  const producto = (id, nombre) => ({
+    id, nombre, estado: 'activo', precio_venta: 2.5, unidad_abreviatura: 'u', permite_decimales: false,
+    stock_disponible: 50, stock_vendible: 50,
+  });
+
+  test('W86b: "Agregar producto" explica por qué está deshabilitado y las líneas vacías no se envían', async ({ page, request }) => {
+    await page.route(/\/api\/clientes(\?.*)?$/, (r) => r.fulfill(json({ ok: true, data: [tiendaActiva] })));
+    await page.route(/\/api\/productos(\?.*)?$/, (r) =>
+      r.fulfill(json({ ok: true, data: [producto(801, 'E2E Producto Uno'), producto(802, 'E2E Producto Dos')] })));
+    const posts = [];
+    await page.route(/\/api\/pedidos$/, (r) => {
+      if (r.request().method() === 'POST') posts.push(r.request().postDataJSON());
+      return r.fulfill(json({ ok: false, codigo: 'ERROR_INTERNO', mensaje: 'no debe llegar' }, 500));
+    });
+    await entrarComoAdmin(page, request, '/pedidos/nuevo');
+    await expect(page.getByRole('form', { name: 'Nuevo pedido' })).toBeVisible();
+
+    const agregar = page.getByRole('button', { name: 'Agregar producto' });
+    // Línea 1 vacía: no se puede agregar otra.
+    await expect(agregar).toBeDisabled();
+    await expect(page.getByText('Complete la línea anterior para agregar otro producto')).toBeVisible();
+    await expect(agregar).toHaveAttribute('aria-describedby', 'motivo-agregar');
+
+    // Con producto pero sin cantidad, sigue deshabilitado; con cantidad, se habilita.
+    await page.getByLabel('Tienda').selectOption(String(tiendaActiva.id));
+    await page.getByLabel('Producto 1').selectOption('801');
+    await expect(agregar).toBeDisabled();
+    await page.getByLabel(/^Cantidad 1/).fill('2');
+    await expect(agregar).toBeEnabled();
+    await expect(page.locator('#motivo-agregar')).toHaveCount(0);
+
+    // Elegidos los dos productos activos: ya no hay más que agregar.
+    await agregar.click();
+    await page.getByLabel('Producto 2').selectOption('802');
+    await page.getByLabel(/^Cantidad 2/).fill('1');
+    await expect(agregar).toBeDisabled();
+    await expect(page.getByText('No hay más productos disponibles')).toBeVisible();
+
+    // Si la línea 2 queda vacía, al enviar se pide completarla o quitarla y no se hace POST.
+    await page.getByLabel('Producto 2').selectOption('');
+    await page.getByLabel(/^Cantidad 2/).fill('');
+    await page.getByRole('button', { name: 'Crear pedido' }).click();
+    await expect(page.getByText('Complete o quite las líneas vacías')).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(posts).toHaveLength(0);
+    await expect(page).toHaveURL(/\/pedidos\/nuevo$/);
+
+    // Al quitarla, el envío ya sale (el POST simulado responde 500 y se queda en la página).
+    await page.getByRole('button', { name: 'Quitar la línea 2' }).click();
+    await page.getByRole('button', { name: 'Crear pedido' }).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0].lineas).toEqual([{ producto_id: 801, cantidad: 2 }]);
+  });
+});
+
+test.describe('Nuevo pedido: el error del envío queda a la vista', () => {
+  test.skip(!hayCredenciales, 'Faltan credenciales de prueba (E2E_* o .env del backend).');
+
+  const producto = (id, nombre) => ({
+    id, nombre, estado: 'activo', precio_venta: 50, unidad_abreviatura: 'u', permite_decimales: false,
+    stock_disponible: 3, stock_vendible: 3,
+  });
+
+  /** Formulario completo con 2 líneas, en una ventana baja para que la alerta quede fuera de vista al enviar. */
+  async function prepararEnvio(page, request, respuesta) {
+    await page.setViewportSize({ width: 1100, height: 520 });
+    await page.route(/\/api\/clientes(\?.*)?$/, (r) => r.fulfill(json({ ok: true, data: [tiendaActiva] })));
+    await page.route(/\/api\/productos(\?.*)?$/, (r) =>
+      r.fulfill(json({ ok: true, data: [producto(811, 'E2E Producto Uno'), producto(812, 'E2E Producto Dos')] })));
+    await page.route(/\/api\/pedidos$/, (r) => (r.request().method() === 'POST' ? r.fulfill(respuesta) : r.continue()));
+    await entrarComoAdmin(page, request, '/pedidos/nuevo');
+    await page.getByLabel('Tienda').selectOption(String(tiendaActiva.id));
+    await page.getByRole('radio', { name: 'Crédito' }).check();
+    await page.getByLabel('Producto 1').selectOption('811');
+    await page.getByLabel(/^Cantidad 1/).fill('1');
+    await page.getByRole('button', { name: 'Agregar producto' }).click();
+    await page.getByLabel('Producto 2').selectOption('812');
+    await page.getByLabel(/^Cantidad 2/).fill('2');
+    const crear = page.getByRole('button', { name: 'Crear pedido' });
+    await crear.scrollIntoViewIfNeeded();
+    await crear.click();
+  }
+
+  test('W88b (CA-04): el error de crédito se desplaza a la vista y recibe el foco', async ({ page, request }) => {
+    await prepararEnvio(page, request, json({
+      ok: false, codigo: 'CREDITO_INSUFICIENTE', mensaje: 'El monto supera el credito disponible de la tienda.',
+      detalles: { cliente_id: tiendaActiva.id, limite_credito: 100, saldo_pendiente: 0, credito_disponible: 100, monto: 150 },
+    }, 409));
+    const alerta = page.locator('.pedido-nuevo__alerta');
+    await expect(alerta).toContainText('Crédito disponible');
+    await expect(alerta).toBeInViewport();
+    await expect(alerta).toBeFocused();
+    await expect(page).toHaveURL(/\/pedidos\/nuevo$/);
+  });
+
+  test('W96b: con el servidor caído (503) el mensaje también queda a la vista y enfocado', async ({ page, request }) => {
+    await prepararEnvio(page, request, json({ ok: false, codigo: 'BD_NO_DISPONIBLE', mensaje: 'Servicio no disponible.' }, 503));
+    const alerta = page.locator('.pedido-nuevo__alerta');
+    await expect(alerta).toBeVisible();
+    await expect(alerta).toBeInViewport();
+    await expect(alerta).toBeFocused();
+  });
+
+  test('W87b (CA-03): con stock insuficiente la vista va a la primera línea con error', async ({ page, request }) => {
+    await prepararEnvio(page, request, json({
+      ok: false, codigo: 'STOCK_INSUFICIENTE', mensaje: 'Stock insuficiente. Disponible: 3 u.',
+      detalles: {
+        producto_id: 811, disponible: 3,
+        lineas: [{ producto_id: 812, producto_nombre: 'E2E Producto Dos', solicitado: 2, disponible: 1, unidad_abreviatura: 'u' }],
+      },
+    }, 409));
+    const cantidad2 = page.getByLabel(/^Cantidad 2/);
+    await expect(page.locator('.linea-pedido').nth(1)).toContainText('Disponible: 1');
+    await expect(cantidad2).toBeFocused();
+    await expect(page.locator('.linea-pedido').nth(1)).toBeInViewport();
   });
 });

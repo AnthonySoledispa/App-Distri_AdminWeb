@@ -4,6 +4,8 @@ import {
   TIPOS_PAGO,
   avisosPedido,
   erroresDeLineas,
+  lineaVacia,
+  motivoNoAgregar,
   puedeCancelar,
   subtotalLinea,
   totalPedido,
@@ -171,5 +173,42 @@ describe('U24 puedeCancelar', () => {
     expect(puedeCancelar({ estado: 'despachado', cancelable: true })).toBe(false);
     expect(puedeCancelar({ estado: 'cancelado' })).toBe(false);
     expect(puedeCancelar(null)).toBe(false);
+  });
+});
+
+describe('U25 líneas vacías y "Agregar producto"', () => {
+  const productos = [{ id: 1 }, { id: 2 }];
+
+  it('lineaVacia: sin producto ni cantidad', () => {
+    expect(lineaVacia({ producto_id: '', cantidad: '' })).toBe(true);
+    expect(lineaVacia({ producto_id: '', cantidad: '  ' })).toBe(true);
+    expect(lineaVacia({ producto_id: 1, cantidad: '' })).toBe(false);
+    expect(lineaVacia({ producto_id: '', cantidad: 2 })).toBe(false);
+  });
+
+  it('motivoNoAgregar: última línea incompleta, sin productos libres o máximo', () => {
+    expect(motivoNoAgregar([{ producto_id: '', cantidad: '' }], productos)).toBe('Complete la línea anterior para agregar otro producto');
+    expect(motivoNoAgregar([{ producto_id: 1, cantidad: '' }], productos)).toBe('Complete la línea anterior para agregar otro producto');
+    expect(motivoNoAgregar([{ producto_id: 1, cantidad: 3 }], productos)).toBe('');
+    expect(motivoNoAgregar([{ producto_id: 1, cantidad: 3 }, { producto_id: 2, cantidad: 1 }], productos)).toBe(
+      'No hay más productos disponibles',
+    );
+    expect(motivoNoAgregar([{ producto_id: '', cantidad: '' }], [])).toBe('No hay más productos disponibles');
+    const muchos = Array.from({ length: 60 }, (_, i) => ({ id: i + 1 }));
+    const cincuenta = Array.from({ length: 50 }, (_, i) => ({ producto_id: i + 1, cantidad: 1 }));
+    expect(motivoNoAgregar(cincuenta, muchos)).toMatch(/50/);
+  });
+
+  it('validarPedido: con varias líneas, una vacía bloquea el envío con su mensaje', () => {
+    const mapa = new Map([[1, { precio_venta: 2, permite_decimales: false }]]);
+    const { errores } = validarPedido(
+      { cliente_id: 1, tipo_pago: 'contado', lineas: [{ producto_id: 1, cantidad: 2 }, { producto_id: '', cantidad: '' }] },
+      mapa,
+    );
+    expect(errores.lineas).toBe('Complete o quite las líneas vacías');
+    // Una sola línea vacía sigue marcando el campo (no hay otra que quitar).
+    const sola = validarPedido({ cliente_id: 1, tipo_pago: 'contado', lineas: [{ producto_id: '', cantidad: '' }] }, mapa);
+    expect(sola.errores['lineas[0].producto_id']).toBe('Seleccione un producto.');
+    expect(sola.errores.lineas).toBeUndefined();
   });
 });
