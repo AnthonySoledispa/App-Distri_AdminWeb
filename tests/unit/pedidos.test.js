@@ -126,6 +126,17 @@ describe('U24 avisosPedido', () => {
     expect(avisosPedido({ tipo_pago: 'credito', lineas }, productos, { credito_disponible: 15 })).toEqual([]);
     expect(avisosPedido({ tipo_pago: 'contado', lineas }, productos, { credito_disponible: 0 })).toEqual([]);
   });
+
+  it('I1: una cantidad enorme (1e21 o 22 nueves) no lanza error y se ignora', () => {
+    for (const cantidad of ['1e21', '9'.repeat(22), 1e21, '1e+21']) {
+      const lineas = [{ producto_id: 2, cantidad }, { producto_id: 1, cantidad: 10 }];
+      expect(() => avisosPedido({ tipo_pago: 'credito', lineas }, productos, { credito_disponible: 0 })).not.toThrow();
+      // La línea inválida no cuenta; la válida (15,00) sí da su aviso de crédito.
+      const avisos = avisosPedido({ tipo_pago: 'credito', lineas }, productos, { credito_disponible: 0 });
+      expect(avisos).toHaveLength(1);
+      expect(avisos[0]).toMatch(/crédito disponible/);
+    }
+  });
 });
 
 describe('U24 erroresDeLineas', () => {
@@ -144,6 +155,11 @@ describe('U24 erroresDeLineas', () => {
       'lineas[2].cantidad': 'Disponible: 5 kg.',
       'lineas[1].cantidad': 'Disponible: 3 u.',
     });
+  });
+
+  it('M1: el disponible sale con coma decimal y la unidad', () => {
+    const e = { codigo: 'STOCK_INSUFICIENTE', detalles: { lineas: [{ producto_id: 3, disponible: 2.5, unidad_abreviatura: 'kg' }] } };
+    expect(erroresDeLineas(e, lineas)).toEqual({ 'lineas[2].cantidad': 'Disponible: 2,5 kg.' });
   });
 
   it('ignora errores sin detalles o productos que ya no están', () => {

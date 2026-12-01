@@ -7,6 +7,7 @@ export default function DialogoConfirmacion({
   titulo,
   mensaje,
   textoConfirmar,
+  textoCancelar = 'Cancelar',
   peligro = false,
   enviando = false,
   error,
@@ -23,7 +24,7 @@ export default function DialogoConfirmacion({
       </div>
       <div className="modal__pie">
         <Boton variante="secundario" onClick={onCancelar} disabled={enviando} data-foco-inicial>
-          Cancelar
+          {textoCancelar}
         </Boton>
         <Boton
           variante={peligro ? 'peligro' : 'primario'}

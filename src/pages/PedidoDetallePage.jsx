@@ -48,6 +48,14 @@ export default function PedidoDetallePage() {
     navigate(location.pathname + location.search, { replace: true, state: null });
   }, [avisoInicial, location.pathname, location.search, mostrarAviso, navigate]);
 
+  // Al pasar de un pedido a otro sin desmontar (atrás/adelante, URL editada) no se muestra el anterior
+  // mientras carga el nuevo, y un error del nuevo no queda oculto detrás de los datos viejos.
+  useEffect(() => {
+    setPedido(null);
+    setError('');
+    setDialogo(false);
+  }, [id]);
+
   useEffect(() => {
     if (!idValido) {
       setNoExiste(true);
@@ -235,6 +243,7 @@ export default function PedidoDetallePage() {
           titulo="Cancelar pedido"
           mensaje={`¿Cancelar el pedido ${p.numero}? Se liberará el stock comprometido y el crédito reservado.`}
           textoConfirmar="Cancelar pedido"
+          textoCancelar="Volver"
           peligro
           enviando={enviando}
           error={errorDialogo}

@@ -1,5 +1,5 @@
 // Textos en español para el usuario, elegidos según el `codigo` del backend.
-import { formatearMoneda } from './formato.js';
+import { formatearCantidad, formatearMoneda } from './formato.js';
 
 export const MENSAJES = {
   GENERICO: 'Ocurrió un error inesperado. Intente de nuevo.',
@@ -134,10 +134,12 @@ export function mensajeError(e) {
       return e.mensaje || MENSAJES.GENERICO;
     case 'VALIDACION':
       return e.mensaje || MENSAJES.VALIDACION;
-    case 'STOCK_INSUFICIENTE':
-      return e.detalles?.disponible !== undefined && e.detalles?.disponible !== null
-        ? `Stock insuficiente. Disponible: ${e.detalles.disponible}.`
-        : e.mensaje || MENSAJES.STOCK_INSUFICIENTE;
+    case 'STOCK_INSUFICIENTE': {
+      if (e.detalles?.disponible === undefined || e.detalles?.disponible === null) return e.mensaje || MENSAJES.STOCK_INSUFICIENTE;
+      // Desde un pedido, detalles.lineas trae la unidad de cada producto.
+      const linea = e.detalles.lineas?.find((l) => Number(l.producto_id) === Number(e.detalles.producto_id));
+      return `Stock insuficiente. Disponible: ${formatearCantidad(e.detalles.disponible, linea?.unidad_abreviatura ?? '')}.`;
+    }
     case 'CREDITO_INSUFICIENTE':
       return e.detalles?.credito_disponible != null && e.detalles?.monto != null
         ? `Crédito disponible: ${formatearMoneda(e.detalles.credito_disponible)}; total del pedido: ${formatearMoneda(e.detalles.monto)}.`

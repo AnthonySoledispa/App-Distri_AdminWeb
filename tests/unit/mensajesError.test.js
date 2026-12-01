@@ -75,6 +75,15 @@ describe('U15 mensajes del Módulo 2', () => {
     expect(mensajeError({ estado: 409, codigo: 'STOCK_INSUFICIENTE' })).toBe(MENSAJES.STOCK_INSUFICIENTE);
   });
 
+  it('M1: STOCK_INSUFICIENTE de un pedido muestra coma decimal y la unidad de la línea', () => {
+    const e = {
+      estado: 409,
+      codigo: 'STOCK_INSUFICIENTE',
+      detalles: { producto_id: 7, disponible: 2.5, lineas: [{ producto_id: 7, disponible: 2.5, unidad_abreviatura: 'kg' }] },
+    };
+    expect(mensajeError(e)).toBe('Stock insuficiente. Disponible: 2,5 kg.');
+  });
+
   it('un código desconocido da el texto genérico', () => {
     expect(mensajeError({ estado: 409, codigo: 'NO_EXISTE_ESTE' })).toBe(MENSAJES.GENERICO);
   });

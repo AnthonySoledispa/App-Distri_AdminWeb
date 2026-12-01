@@ -149,8 +149,12 @@ export function avisosPedido({ lineas, tipo_pago } = {}, productosPorId, credito
   const subtotales = [];
   for (const linea of Array.isArray(lineas) ? lineas : []) {
     const producto = buscarProducto(productosPorId, linea?.producto_id);
-    const cantidad = Number(String(linea?.cantidad ?? '').replace(',', '.'));
-    if (!producto || !Number.isFinite(cantidad) || cantidad <= 0) continue;
+    if (!producto) continue;
+    // Misma validación que el formulario: descarta textos como "1e21" o cantidades por encima del máximo,
+    // que harían fallar el cálculo exacto (BigInt) durante el render y dejarían la página en blanco.
+    const r = parsearCantidad(String(linea?.cantidad ?? ''), { decimales: Boolean(producto.permite_decimales) });
+    if (r.error) continue;
+    const cantidad = r.valor;
     if (producto.stock_disponible !== undefined && producto.stock_disponible !== null) {
       if (Math.round(cantidad * 1000) > Math.round(Number(producto.stock_disponible) * 1000)) {
         avisos.push(
@@ -203,8 +207,8 @@ export function erroresDeLineas(apiError, lineas) {
   for (const f of faltantes) {
     const i = lineas.findIndex((l) => Number(l?.producto_id) === Number(f.producto_id));
     if (i < 0) continue;
-    const abrev = f.unidad_abreviatura ? ` ${f.unidad_abreviatura}` : '';
-    porCampo[`lineas[${i}].cantidad`] = `Disponible: ${f.disponible}${abrev}.`;
+    // Con el formato del panel (es-EC): 2,5 kg, no 2.5 kg.
+    porCampo[`lineas[${i}].cantidad`] = `Disponible: ${formatearCantidad(f.disponible, f.unidad_abreviatura ?? '')}.`;
   }
   return porCampo;
 }

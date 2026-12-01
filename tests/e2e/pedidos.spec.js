@@ -533,6 +533,39 @@ test.describe('Ficha del pedido y cancelación', () => {
     expect(consultas).toBe(2);
   });
 
+  test('W91c: el diálogo de cancelación tiene "Volver" (no dos "Cancelar") y cierra sin cancelar', async ({ page, request }) => {
+    let patches = 0;
+    await page.route(/\/api\/pedidos\/9104$/, (r) => r.fulfill(json({ ok: true, data: detalleSimulado(104) })));
+    await page.route(/\/api\/pedidos\/9104\/cancelar$/, (r) => {
+      patches += 1;
+      return r.fulfill(json({ ok: true, data: detalleSimulado(104) }));
+    });
+    await entrarComoAdmin(page, request, '/pedidos/9104');
+    await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+    const dialogo = page.getByRole('dialog');
+    await expect(dialogo.getByRole('button', { name: 'Volver' })).toBeFocused();
+    await expect(dialogo.getByRole('button', { name: 'Cancelar', exact: true })).toHaveCount(0);
+    await dialogo.getByRole('button', { name: 'Volver' }).click();
+    await expect(dialogo).toHaveCount(0);
+    expect(patches).toBe(0);
+  });
+
+  test('W94b: al pasar a otro pedido sin recargar no queda el anterior y su error se ve', async ({ page, request }) => {
+    await page.route(/\/api\/pedidos\/9105$/, (r) => r.fulfill(json({ ok: true, data: detalleSimulado(105) })));
+    await page.route(/\/api\/pedidos\/9106$/, (r) =>
+      r.fulfill(json({ ok: false, codigo: 'BD_NO_DISPONIBLE', mensaje: 'Servicio no disponible.' }, 503)));
+    await entrarComoAdmin(page, request, '/pedidos/9105');
+    await expect(page.getByRole('heading', { name: 'PED-009105' })).toBeVisible();
+    // Navegación del router sin desmontar la página (como atrás/adelante).
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/pedidos/9106');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await expect(page).toHaveURL(/\/pedidos\/9106$/);
+    await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'PED-009105' })).toHaveCount(0);
+  });
+
   test('W94: pedido inexistente (404) o id inválido muestran "El pedido no existe."', async ({ page, request }) => {
     await entrarComoAdmin(page, request, '/pedidos/999999999');
     await expect(page.getByText('El pedido no existe.')).toBeVisible();
