@@ -20,7 +20,7 @@ export default function CampoSelect({ etiqueta, opciones, error, ayuda, classNam
         {...select}
       >
         {opciones.map((o) => (
-          <option key={o.valor} value={o.valor}>
+          <option key={o.valor} value={o.valor} disabled={o.deshabilitada || undefined}>
             {o.etiqueta}
           </option>
         ))}

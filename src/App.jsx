@@ -14,6 +14,9 @@ import CategoriasUnidadesPage from './pages/CategoriasUnidadesPage.jsx';
 import TiendasPage from './pages/TiendasPage.jsx';
 import TiendaDetallePage from './pages/TiendaDetallePage.jsx';
 import RutasPage from './pages/RutasPage.jsx';
+import PedidosPage from './pages/PedidosPage.jsx';
+import NuevoPedidoPage from './pages/NuevoPedidoPage.jsx';
+import PedidoDetallePage from './pages/PedidoDetallePage.jsx';
 import NoEncontradoPage from './pages/NoEncontradoPage.jsx';
 
 export default function App() {
@@ -36,6 +39,9 @@ export default function App() {
               <Route path="tiendas" element={<TiendasPage />} />
               <Route path="tiendas/rutas" element={<RutasPage />} />
               <Route path="tiendas/:id" element={<TiendaDetallePage />} />
+              <Route path="pedidos" element={<PedidosPage />} />
+              <Route path="pedidos/nuevo" element={<NuevoPedidoPage />} />
+              <Route path="pedidos/:id" element={<PedidoDetallePage />} />
             </Route>
           </Route>
           <Route path="*" element={<NoEncontradoPage />} />

@@ -6,7 +6,7 @@ const MODULOS = [
   { nombre: 'Usuarios y acceso', detalle: 'Cuentas de administradores y repartidores.', ruta: '/usuarios', accion: 'Gestionar usuarios' },
   { nombre: 'Productos e inventario', detalle: 'Catálogo, categorías y stock.', ruta: '/productos', accion: 'Gestionar productos' },
   { nombre: 'Tiendas', detalle: 'Clientes, crédito y datos de contacto.', ruta: '/tiendas', accion: 'Gestionar tiendas' },
-  { nombre: 'Pedidos', detalle: 'Registro y validación de stock y crédito.' },
+  { nombre: 'Pedidos', detalle: 'Registro y validación de stock y crédito.', ruta: '/pedidos', accion: 'Gestionar pedidos' },
   { nombre: 'Despachos y rutas', detalle: 'Asignación de rutas a repartidores.' },
   { nombre: 'Ventas y cobros', detalle: 'Entregas, pagos y saldos pendientes.' },
   { nombre: 'Reportes', detalle: 'Ventas, inventario y cobranza.' },
@@ -21,7 +21,7 @@ export default function InicioPage() {
     <>
       <div className="inicio__saludo">
         <h2>Bienvenido, {usuario?.nombre}</h2>
-        <p>Ya puede gestionar usuarios, productos con su inventario y tiendas. Las demás secciones se activarán en este orden.</p>
+        <p>Ya puede gestionar usuarios, productos con su inventario, tiendas y pedidos. Las demás secciones se activarán en este orden.</p>
       </div>
 
       <section className="hoja-ruta" aria-labelledby="hoja-ruta-titulo">

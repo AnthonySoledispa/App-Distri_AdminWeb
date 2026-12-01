@@ -324,3 +324,18 @@
 .tabla td:last-child .tabla__acciones {
   flex-wrap: nowrap;
 }
+
+.cifra-stock__extra {
+  display: grid;
+  gap: var(--esp-2);
+  margin-top: var(--esp-3);
+  font-size: 0.875rem;
+}
+.cifra-stock__extra div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
+.cifra-stock__extra dd {
+  font-weight: 700;
+}

@@ -18,6 +18,9 @@ function tituloDe(ruta) {
   if (ruta.startsWith('/tiendas/rutas')) return 'Rutas de tiendas';
   if (/^\/tiendas\/[^/]+/.test(ruta)) return 'Tienda';
   if (ruta.startsWith('/tiendas')) return 'Tiendas';
+  if (ruta.startsWith('/pedidos/nuevo')) return 'Nuevo pedido';
+  if (/^\/pedidos\/[^/]+/.test(ruta)) return 'Pedido';
+  if (ruta.startsWith('/pedidos')) return 'Pedidos';
   return 'Inicio';
 }
 

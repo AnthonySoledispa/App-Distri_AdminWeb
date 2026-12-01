@@ -12,6 +12,8 @@ import {
   marca,
   tokenAdmin,
 } from './datosInventario.js';
+import { crearClienteApi } from './datosClientes.js';
+import { crearPedidoApi } from './datosPedidos.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -34,9 +36,9 @@ async function llenarProducto(dialogo, { nombre, categoria, unidad, precio = '12
 test.describe('Navegación del Módulo 2', () => {
   test.skip(!hayCredenciales, 'Faltan credenciales de prueba (E2E_* o .env del backend).');
 
-  test('W33: Inicio muestra "3 de 8 disponibles" y "Gestionar productos" lleva a /productos', async ({ page, request }) => {
+  test('W33: Inicio muestra "4 de 8 disponibles" y "Gestionar productos" lleva a /productos', async ({ page, request }) => {
     await entrarComoAdmin(page, request);
-    await expect(page.getByText('3 de 8 disponibles')).toBeVisible();
+    await expect(page.getByText('4 de 8 disponibles')).toBeVisible();
     await page.getByRole('link', { name: 'Gestionar productos' }).click();
     await expect(page).toHaveURL(/\/productos$/);
     await expect(page.getByRole('button', { name: 'Nuevo producto' })).toBeVisible();
@@ -420,5 +422,23 @@ test.describe('Productos (RF-09, RF-11, RF-14, RF-15)', () => {
     });
     expect(r.status()).toBe(409);
     expect((await r.json()).codigo).toBe('PRODUCTO_INACTIVO');
+  });
+
+  test('W89b (RF-26, D1): la ficha muestra el stock comprometido y disponible para pedidos', async ({ page, request }) => {
+    const token = await tokenAdmin(request);
+    const base = await datosBase(request, token);
+    const producto = await crearProductoApi(request, token, { ...base, precio_venta: 10, stock_inicial: 10 });
+    const tienda = await crearClienteApi(request, token, { limite_credito: 0 });
+    await crearPedidoApi(request, token, {
+      cliente_id: tienda.id,
+      tipo_pago: 'contado',
+      lineas: [{ producto_id: producto.id, cantidad: 4 }],
+    });
+    await entrarComoAdmin(page, request, `/productos/${producto.id}`);
+    await expect(page.getByRole('heading', { name: producto.nombre })).toBeVisible();
+    const stock = page.locator('.cifra-stock');
+    await expect(stock.getByText('Stock vendible').locator('..')).toContainText('10');
+    await expect(stock.getByText('Comprometido en pedidos').locator('..')).toContainText('4');
+    await expect(stock.getByText('Disponible para pedidos').locator('..')).toContainText('6');
   });
 });

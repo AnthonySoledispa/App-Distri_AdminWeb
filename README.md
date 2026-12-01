@@ -44,9 +44,11 @@ El puerto **5173 es obligatorio** (`strictPort`): el backend solo admite CORS de
   - Las credenciales se leen de variables de entorno `E2E_ADMIN_CORREO`, `E2E_ADMIN_CONTRASENA`, `E2E_ADMIN_NOMBRE` y `E2E_REPARTIDOR_*`. Si faltan, se leen `TEST_ADMIN_*` y `TEST_REPARTIDOR_*` del `.env` del backend (`../App_DistriGo_Backen/.env`). Nunca se imprimen.
   - Como el backend de pruebas es propio y con el límite de logins elevado, repetir la suite no produce 429.
   - Las pruebas del Módulo 2 crean por la API sus propias unidades, categorías y productos (nombres con la marca `E2E`) y se borran al terminar la suite (`globalTeardown` ejecuta `node scripts/limpiar-datos-e2e.js` en el backend; si el script no existe, solo avisa); los lotes vencidos se simulan con `page.route` porque la API no admite registrar mercadería ya vencida. Se fija la zona horaria `America/Guayaquil` para que las fechas sean estables.
-  - Las pruebas del Módulo 3 crean por la API rutas y tiendas con nombre `E2E ...`; el mismo `globalTeardown` las borra. El crédito excedido, el saldo pendiente, el historial paginado y los errores 503 se simulan con `page.route` porque hasta el Módulo 4 no existen pedidos ni pagos (el saldo siempre es 0 y el historial siempre vacío).
+  - Las pruebas del Módulo 3 crean por la API rutas y tiendas con nombre `E2E ...`; el mismo `globalTeardown` las borra. El crédito excedido, el saldo pendiente, el historial paginado y los errores 503 se simulan con `page.route` porque hasta el Módulo 4 no existían pedidos ni pagos (en ese módulo el saldo era siempre 0 y el historial estaba vacío).
+  - Las pruebas del Módulo 4 (`tests/e2e/pedidos.spec.js`, ayudas en `tests/e2e/datosPedidos.js`) crean por la API tiendas, productos y pedidos `E2E ...`; el mismo `globalTeardown` los borra. Los estados que la API no permite provocar (pedido despachado, 409 al cancelar, 503, listas largas) se simulan con `page.route`.
   - Los usuarios creados por las pruebas (`e2e.<marca>@prueba.local`) quedan en la base de datos, desactivados al terminar.
-  - Para correr un solo navegador: `npx playwright test --project=chrome` o `--project=msedge`.
+  - Para correr un solo navegador: `npx playwright test --project=chrome` o `--project=msedge`; para un solo archivo, `npx playwright test --project=chrome tests/e2e/pedidos.spec.js`.
+- **Cómo correrlas:** `npm test` (vitest, unitarias) y `npm run test:e2e` o `npx playwright test --project=chrome` (E2E; no requieren tener levantados el backend :3000 ni el panel :5173).
 
 ## Productos e inventario (Módulo 2)
 
@@ -69,7 +71,48 @@ Sección **Tiendas** de la barra lateral, con subnavegación: Tiendas · Rutas (
 - **Teléfono:** celular `09XXXXXXXX` o fijo `0[2-7]XXXXXXX` de Ecuador; acepta espacios, guiones y +593. Se guarda normalizado y se muestra como `099 123 4567` o `02 234 5678`.
 - **Crédito:** límite, saldo pendiente y crédito disponible en la lista y en la ficha (`0` = solo contado). Si el saldo supera el límite se muestra "Crédito excedido"; bajar el límite por debajo del saldo pide confirmación. El control del crédito en los pedidos (RB-02) lo hace el backend.
 - **Rutas:** altas, ediciones y estado. Una ruta con tiendas activas no se desactiva. El enlace de la columna Tiendas abre la lista filtrada por esa ruta. Los días de visita y los repartidores se asignan en un módulo posterior.
-- **Ficha de la tienda (`/tiendas/:id`):** datos, resumen de crédito e historial de compras paginado (20 por página, filtros Desde y Hasta), vacío hasta el Módulo 4.
+- **Ficha de la tienda (`/tiendas/:id`):** datos, resumen de crédito e historial de compras paginado (20 por página, filtros Desde y Hasta) con enlace a cada pedido, y el botón "Nuevo pedido" (ver Módulo 4).
+
+## Pedidos (Módulo 4)
+
+Sección **Pedidos** de la barra lateral (solo administrador; el repartidor no puede entrar al panel y su token recibe 403 en la API).
+
+- **Lista (`/pedidos`):** tabla con número, fecha, tienda, pago, estado, total y creado por. Filtros en la URL (estado, tienda —incluye las inactivas—, tipo de pago, desde y hasta; "Desde" posterior a "Hasta" avisa y no consulta) y paginación de 20. Botón "Nuevo pedido".
+- **Nuevo pedido (`/pedidos/nuevo`):** página completa con tienda, tipo de pago (contado o crédito), observación y líneas de producto (cantidad entera o decimal según la unidad). El total lo calcula el sistema; el panel solo muestra subtotales orientativos. La validación local evita enviar líneas vacías.
+- **Stock y crédito:** el panel solo muestra avisos; decide el backend. Con stock insuficiente cada línea afectada muestra "Disponible: N"; con crédito insuficiente aparece una alerta con el crédito disponible y el monto. El error del envío se desplaza a la vista y recibe el foco.
+- **Ficha (`/pedidos/:id`):** datos, líneas, total e historial de estados. "Cancelar pedido" exige motivo y solo está disponible mientras el pedido esté pendiente (un pedido despachado no se cancela; si el backend responde 409 se avisa y se recarga la ficha).
+- **Desde la tienda:** la ficha de la tienda tiene "Nuevo pedido" (abre `/pedidos/nuevo?cliente_id=ID` con la tienda preseleccionada; en una tienda inactiva está deshabilitado y explica por qué), y el historial de compras enlaza a cada pedido. El saldo pendiente y el crédito disponible se actualizan con los pedidos a crédito.
+- **Stock comprometido:** la ficha del producto muestra "Comprometido en pedidos" y "Disponible para pedidos" junto al stock vendible.
+
+### Pruebas E2E de pedidos (`tests/e2e/pedidos.spec.js`)
+
+| # | Qué comprueba | Liga |
+|---|---|---|
+| W83 | `/pedidos` sin sesión lleva al login y vuelve | RF-05 |
+| W84 | Menú, títulos, columnas y "Nuevo pedido" | - |
+| W85 | Pedido de contado con 2 líneas: subtotales y total, navega a la ficha | RF-25, RF-28 |
+| W86 / W86b | Validación local sin POST / "Agregar producto" explicado y líneas vacías no se envían | RF-25 |
+| W87 / W87b | Stock insuficiente: "Disponible: N" en la línea / la vista va a la primera línea con error | CA-03, TP-03 |
+| W88 / W88b | Crédito sobre el límite: alerta sin crear pedido / la alerta queda a la vista y enfocada | CA-04, TP-04 |
+| W89 / W89b | Crédito válido: saldo e historial en la tienda (`pedidos.spec.js`) / stock comprometido en el producto (`productos.spec.js`) | RF-23, RF-24, RF-26 |
+| W90 | Cancelar sin motivo da error sin PATCH; con motivo el historial queda con 2 entradas | RB-06, RF-30, D9 |
+| W91 / W91b | Despachado simulado sin Cancelar / 409 simulado cierra el diálogo y recarga | RB-06 |
+| W92 / W92b | Filtros en URL y paginación / filtros iniciales y vacíos | RF-31 |
+| W93 / W93b | `?cliente_id=` preselecciona (inactiva avisa) / "Nuevo pedido" desde la tienda | - |
+| W94 | Pedido inexistente o id inválido | - |
+| W95 | Repartidor: el panel no lo deja entrar y la API responde 403 `ACCESO_DENEGADO` en GET y POST `/pedidos` | CA-02, TP-02 |
+| W96 / W96b | 503 simulado: Reintentar recupera la lista / el error del envío queda a la vista | RNF-05 |
+
+### Pruebas manuales pendientes (Módulo 4)
+
+Lista de comprobación para hacer a mano antes de cerrar el módulo:
+
+- [ ] **M22** Teclado: crear un pedido solo con teclado (Tab, Enter, flechas en los selectores; agregar y quitar líneas).
+- [ ] **M23** Lighthouse (accesibilidad y buenas prácticas) >= 90 en `/pedidos`, `/pedidos/nuevo` y `/pedidos/:id`.
+- [ ] **M24** Anchos 768, 1024 y 1366 px: sin desbordes en la lista, el formulario y la ficha.
+- [ ] **M25** Chrome, Edge y Firefox: crear, filtrar y cancelar un pedido.
+- [ ] **M26** La lista y la ficha cargan en menos de 3 s.
+- [ ] **M27** Consola del navegador sin errores ni avisos durante todo el flujo.
 
 ## Estructura
 
@@ -79,7 +122,7 @@ src/
   components/    layout/ (barra lateral, cabecera), ui/ (botones, campos, modal...), sesion/, usuarios/, inventario/, clientes/
   context/       AuthContext (sesión, inactividad), AlertasInventarioContext (contador de alertas) y sus hooks
   hooks/         useAviso, useParametrosUrl
-  pages/         Login, Inicio, Usuarios, Productos, Ficha de producto, Movimientos, Alertas, Categorías y unidades, Tiendas, Ficha de tienda, Rutas, 404
+  pages/         Login, Inicio, Usuarios, Productos, Ficha de producto, Movimientos, Alertas, Categorías y unidades, Tiendas, Ficha de tienda, Rutas, Pedidos, Nuevo pedido, Ficha de pedido, 404
   routes/        RutaProtegida, RutaPublica
   services/      api/ (cliente HTTP, auth, usuarios) y almacenSesion
   styles/        variables, base, layout, componentes, login, inventario, clientes
@@ -92,6 +135,6 @@ tests/           unit/ y e2e/
 - **Sesión:** el token JWT se guarda en `sessionStorage` (sobrevive a F5 y se borra al cerrar la pestaña). La contraseña nunca se guarda.
 - **Inactividad:** el backend cierra la sesión tras 30 minutos sin peticiones. El panel avisa 60 segundos antes; ratón y teclado no renuevan la sesión, solo "Seguir conectado".
 - **Pantalla mínima:** 768 px (tablet). Por debajo de 1024 px la barra lateral se abre con el botón "Menú".
-- **Secciones futuras:** Pedidos, Rutas, Cobros, Reportes y Agentes IA aparecen deshabilitadas ("Próximamente") hasta sus módulos.
+- **Secciones futuras:** Rutas, Cobros, Reportes y Agentes IA aparecen deshabilitadas ("Próximamente") hasta sus módulos.
 - **Logo:** `src/assets/logo-distrigo.png` (320x320) y `public/favicon.png` (64x64) son reducciones del logo original de `Contexto/`.
 - **Instalación de dependencias:** `vitest@5.1.0` falla en `npm install` desde cero por un error de resolución de peers de npm 11; el `package-lock.json` incluido evita el problema (use `npm ci` o `npm install` con el lock presente).

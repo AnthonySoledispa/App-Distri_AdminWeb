@@ -253,6 +253,16 @@ export default function ProductoDetallePage() {
               <Link to="/productos/alertas">Dar de baja en Alertas</Link>
             </p>
           )}
+          <dl className="cifra-stock__extra">
+            <div>
+              <dt>Comprometido en pedidos</dt>
+              <dd>{formatearCantidad(p.stock_comprometido, abrev)}</dd>
+            </div>
+            <div>
+              <dt>Disponible para pedidos</dt>
+              <dd>{formatearCantidad(p.stock_disponible, abrev)}</dd>
+            </div>
+          </dl>
         </div>
       </section>
 

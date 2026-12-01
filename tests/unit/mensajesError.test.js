@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CODIGOS_CLIENTES, CODIGOS_INVENTARIO, MENSAJES, mensajeError, mensajeLogin, mensajeSesionInvalida } from '../../src/utils/mensajesError.js';
+import { CODIGOS_CLIENTES, CODIGOS_INVENTARIO, CODIGOS_PEDIDOS, MENSAJES, mensajeError, mensajeLogin, mensajeSesionInvalida } from '../../src/utils/mensajesError.js';
 
 describe('mensajes de login (U08)', () => {
   it('cada código tiene su texto', () => {
@@ -75,6 +75,15 @@ describe('U15 mensajes del Módulo 2', () => {
     expect(mensajeError({ estado: 409, codigo: 'STOCK_INSUFICIENTE' })).toBe(MENSAJES.STOCK_INSUFICIENTE);
   });
 
+  it('M1: STOCK_INSUFICIENTE de un pedido muestra coma decimal y la unidad de la línea', () => {
+    const e = {
+      estado: 409,
+      codigo: 'STOCK_INSUFICIENTE',
+      detalles: { producto_id: 7, disponible: 2.5, lineas: [{ producto_id: 7, disponible: 2.5, unidad_abreviatura: 'kg' }] },
+    };
+    expect(mensajeError(e)).toBe('Stock insuficiente. Disponible: 2,5 kg.');
+  });
+
   it('un código desconocido da el texto genérico', () => {
     expect(mensajeError({ estado: 409, codigo: 'NO_EXISTE_ESTE' })).toBe(MENSAJES.GENERICO);
   });
@@ -90,5 +99,37 @@ describe('U15 mensajes del Módulo 3', () => {
     }
     expect(mensajeError({ estado: 404, codigo: 'CLIENTE_NO_ENCONTRADO' })).toBe('La tienda no existe.');
     expect(mensajeError({ estado: 409, codigo: 'RUTA_EN_USO' })).toContain('tiendas activas');
+  });
+});
+
+describe('U15 mensajes del Módulo 4', () => {
+  it('cada código de pedidos tiene texto en español', () => {
+    expect(CODIGOS_PEDIDOS.length).toBe(3);
+    for (const codigo of CODIGOS_PEDIDOS) {
+      const texto = mensajeError({ estado: 409, codigo });
+      expect(texto, codigo).toBe(MENSAJES[codigo]);
+      expect(texto, codigo).not.toBe(MENSAJES.GENERICO);
+    }
+    expect(mensajeError({ estado: 404, codigo: 'PEDIDO_NO_ENCONTRADO' })).toBe('El pedido no existe.');
+    expect(mensajeError({ estado: 409, codigo: 'PEDIDO_NO_CANCELABLE' })).toBe('Solo un pedido pendiente puede cancelarse.');
+  });
+
+  it('CREDITO_INSUFICIENTE muestra disponible y total con los detalles del backend', () => {
+    const e = { estado: 409, codigo: 'CREDITO_INSUFICIENTE', detalles: { credito_disponible: 50, monto: 75.5 } };
+    expect(mensajeError(e)).toBe('Crédito disponible: $50,00; total del pedido: $75,50.');
+    expect(mensajeError({ estado: 409, codigo: 'CREDITO_INSUFICIENTE' })).toBe(MENSAJES.CREDITO_INSUFICIENTE);
+  });
+
+  it('PRODUCTO_INACTIVO usa el mensaje del pedido y conserva el texto de inventario', () => {
+    const delPedido = {
+      estado: 409,
+      codigo: 'PRODUCTO_INACTIVO',
+      mensaje: 'El producto Arroz está inactivo y no puede pedirse.',
+      detalles: { producto_id: 4 },
+    };
+    expect(mensajeError(delPedido)).toBe('El producto Arroz está inactivo y no puede pedirse.');
+    expect(mensajeError({ estado: 409, codigo: 'PRODUCTO_INACTIVO', mensaje: 'El producto esta inactivo: x' })).toBe(
+      MENSAJES.PRODUCTO_INACTIVO,
+    );
   });
 });
