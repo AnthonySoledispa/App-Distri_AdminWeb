@@ -1,31 +1,23 @@
 import { test, expect } from '@playwright/test';
-import { entrarComoAdmin, hayCredenciales, iniciarSesionUI } from './credenciales.js';
-import { API } from './credenciales.js';
-import { crearClienteApi, estadoClienteApi, json, tiendaSimulada, tokenAdmin } from './datosClientes.js';
-import { crearProductoApi, datosBase } from './datosInventario.js';
+import {
+  API,
+  asegurarRepartidor,
+  conAuth,
+  entrarComoAdmin,
+  hayCredenciales,
+  hayRepartidor,
+  iniciarSesionUI,
+  loginApi,
+  repartidor,
+} from './credenciales.js';
+import { estadoClienteApi, json, tiendaSimulada } from './datosClientes.js';
+import { crearPedidoApi, detalleSimulado, dinero, pedidoSimulado, prepararDatos } from './datosPedidos.js';
 
 const RUTA_PEDIDOS = /\/api\/pedidos(\?.*)?$/;
 const RUTA_CLIENTES = /\/api\/clientes(\?.*)?$/;
 
 const tiendaActiva = tiendaSimulada({ id: 501, nombre: 'E2E Tienda Activa' });
 const tiendaInactiva = tiendaSimulada({ id: 502, nombre: 'E2E Tienda Cerrada', estado: 'inactivo' });
-
-function pedidoSimulado(n, extra = {}) {
-  return {
-    id: 9000 + n,
-    numero: `PED-${String(9000 + n).padStart(6, '0')}`,
-    cliente_id: 501,
-    cliente_nombre: 'E2E Tienda Activa',
-    fecha_pedido: '2026-11-01',
-    estado: 'pendiente',
-    tipo_pago: 'contado',
-    total: 12.5,
-    total_lineas: 1,
-    creado_por_nombre: 'Admin Simulado',
-    creado_en: '2026-11-01T05:30:00.000Z',
-    ...extra,
-  };
-}
 
 /** Simula la lista paginada: total de pedidos y registro de las consultas recibidas. */
 async function simularLista(page, { total = 0, peticiones = [], fabricar = (n) => pedidoSimulado(n) } = {}) {
@@ -102,19 +94,30 @@ test.describe('Lista de pedidos (RF-31)', () => {
     await expect(page).not.toHaveURL(/pagina=/);
     await page.getByLabel('Tienda').selectOption({ label: 'E2E Tienda Cerrada (inactiva)' });
     await expect(page).toHaveURL(/cliente_id=502/);
+    // useParametrosUrl calcula cada cambio sobre los parámetros del último render: si llegan dos cambios
+    // antes de que React renderice el primero, el segundo pisa al primero y se pierde un filtro. Por eso
+    // cada cambio espera a que la consulta lo refleje antes de hacer el siguiente.
+    const consultaCon = (extra) => () => peticiones.some((q) => Object.entries(extra).every(([k, v]) => q[k] === v));
     await page.getByLabel('Tipo de pago').selectOption('credito');
+    await expect(page).toHaveURL(/tipo_pago=credito/);
+    await expect.poll(consultaCon({ tipo_pago: 'credito', cliente_id: '502', estado: 'pendiente' })).toBe(true);
     await page.getByLabel('Desde').fill('2026-11-01');
     await expect(page).toHaveURL(/desde=2026-11-01/);
+    await expect.poll(consultaCon({ tipo_pago: 'credito', desde: '2026-11-01' })).toBe(true);
     await page.getByLabel('Hasta').fill('2026-11-30');
     await expect(page).toHaveURL(/hasta=2026-11-30/);
-    await expect.poll(() => peticiones.at(-1)).toMatchObject({
+    // Se comprueba que alguna consulta lleve todos los filtros (las intermedias pueden llegar en otro orden).
+    const completa = {
       estado: 'pendiente',
       cliente_id: '502',
       tipo_pago: 'credito',
       desde: '2026-11-01',
       hasta: '2026-11-30',
       pagina: '1',
-    });
+    };
+    await expect
+      .poll(() => peticiones.some((q) => Object.entries(completa).every(([k, v]) => q[k] === v)))
+      .toBe(true);
 
     // desde > hasta: aviso visible y sin petición.
     const antes = peticiones.length;
@@ -161,19 +164,6 @@ test.describe('Lista de pedidos (RF-31)', () => {
 });
 
 // --- Nuevo pedido (RF-25 a RF-28, RF-39): usa el backend de pruebas real con datos "E2E ..." ---
-
-const dinero = (n) => new RegExp(`\\$\\s?${n}`);
-
-/** Tienda y productos reales con stock; unidad entera y unidad decimal. */
-async function prepararDatos(request, { limite = 100, stockEntero = 20, stockDecimal = 10 } = {}) {
-  const token = await tokenAdmin(request);
-  const tienda = await crearClienteApi(request, token, { limite_credito: limite });
-  const entera = await datosBase(request, token);
-  const decimal = await datosBase(request, token, { decimales: true });
-  const prodA = await crearProductoApi(request, token, { ...entera, precio_venta: 10, stock_inicial: stockEntero });
-  const prodB = await crearProductoApi(request, token, { ...decimal, precio_venta: 3.5, stock_inicial: stockDecimal });
-  return { token, tienda, prodA, prodB };
-}
 
 async function irANuevo(page, request, consulta = '') {
   await entrarComoAdmin(page, request, `/pedidos/nuevo${consulta}`);
@@ -457,35 +447,16 @@ test.describe('Nuevo pedido: el error del envío queda a la vista', () => {
 
 // --- Ficha del pedido y cancelación (RF-29, RF-30, RB-06, D9) ---
 
-function detalleSimulado(n, extra = {}) {
-  const estado = extra.estado ?? 'pendiente';
-  return {
-    ...pedidoSimulado(n),
-    cliente_estado: 'activo',
-    observacion: 'Entregar por la tarde',
-    cancelable: estado === 'pendiente',
-    creado_por: 1,
-    actualizado_en: '2026-11-01T05:30:00.000Z',
-    lineas: [
-      { id: 1, producto_id: 1, producto_nombre: 'E2E Producto Simulado', unidad_abreviatura: 'u', cantidad: 2, precio_unitario: 6.25, subtotal: 12.5 },
-    ],
-    historial: [
-      { id: 1, estado_anterior: null, estado_nuevo: 'pendiente', motivo: null, usuario_id: 1, usuario_nombre: 'Admin Simulado', creado_en: '2026-11-01T05:30:00.000Z' },
-    ],
-    ...extra,
-  };
-}
-
 test.describe('Ficha del pedido y cancelación', () => {
   test.skip(!hayCredenciales, 'Faltan credenciales de prueba (E2E_* o .env del backend).');
 
   test('W90 (RB-06, RF-30, D9): cancelar exige motivo; con motivo el historial queda con 2 entradas', async ({ page, request }) => {
     const { token, tienda, prodA } = await prepararDatos(request);
-    const r = await request.post(`${API}/pedidos`, {
-      headers: { Authorization: `Bearer ${token}` },
-      data: { cliente_id: tienda.id, tipo_pago: 'contado', lineas: [{ producto_id: prodA.id, cantidad: 2 }] },
+    const pedido = await crearPedidoApi(request, token, {
+      cliente_id: tienda.id,
+      tipo_pago: 'contado',
+      lineas: [{ producto_id: prodA.id, cantidad: 2 }],
     });
-    const pedido = (await r.json()).data;
     await entrarComoAdmin(page, request, `/pedidos/${pedido.id}`);
     await expect(page).toHaveTitle(`${pedido.numero} | DistriGO`);
     await expect(page.getByRole('heading', { name: pedido.numero })).toBeVisible();
@@ -581,5 +552,88 @@ test.describe('Ficha del pedido y cancelación', () => {
     await page.route(/\/api\/pedidos\/9103$/, (r) => r.fulfill(json({ ok: true, data: detalleSimulado(103) })));
     await page.getByRole('button', { name: 'Reintentar' }).click();
     await expect(page.getByRole('heading', { name: 'PED-009103' })).toBeVisible();
+  });
+});
+
+// --- Integración con la tienda (RF-23, RF-24) ---
+
+test.describe('Pedidos desde la ficha de la tienda', () => {
+  test.skip(!hayCredenciales, 'Faltan credenciales de prueba (E2E_* o .env del backend).');
+  test.describe.configure({ mode: 'serial' });
+
+  test('W89 (RF-23, RF-24): un pedido a crédito se refleja en saldo, crédito disponible e historial con enlace', async ({ page, request }) => {
+    const { token, tienda, prodA } = await prepararDatos(request, { limite: 100 });
+    const pedido = await crearPedidoApi(request, token, {
+      cliente_id: tienda.id,
+      tipo_pago: 'credito',
+      lineas: [{ producto_id: prodA.id, cantidad: 3 }], // 3 x 10 = 30
+    });
+    await entrarComoAdmin(page, request, `/tiendas/${tienda.id}`);
+    const credito = page.getByRole('region', { name: 'Crédito' });
+    await expect(credito.getByText('Límite de crédito').locator('..')).toContainText(dinero('100,00'));
+    await expect(credito.getByText('Saldo pendiente').locator('..')).toContainText(dinero('30,00'));
+    await expect(credito.getByText('Crédito disponible').locator('..')).toContainText(dinero('70,00'));
+
+    const tabla = page.getByRole('table', { name: 'Historial de compras de la tienda' });
+    const f = tabla.getByRole('row').filter({ hasText: pedido.numero });
+    await expect(f).toContainText('Pendiente');
+    await expect(f).toContainText('Crédito');
+    await expect(f).toContainText(dinero('30,00'));
+    await expect(f).toContainText(/\d{1,2} \p{L}{3,4}\.? \d{4}, \d{1,2}:\d{2}/u); // fecha con hora
+    await f.getByRole('link', { name: pedido.numero }).click();
+    await expect(page).toHaveURL(new RegExp(`/pedidos/${pedido.id}$`));
+    await expect(page.getByRole('heading', { name: pedido.numero })).toBeVisible();
+  });
+
+  test('W93b: "Nuevo pedido" de la ficha preselecciona la tienda; en una inactiva está deshabilitado y explicado', async ({ page, request }) => {
+    const { token, tienda } = await prepararDatos(request);
+    await entrarComoAdmin(page, request, `/tiendas/${tienda.id}`);
+    const enlace = page.getByRole('link', { name: 'Nuevo pedido' });
+    await expect(enlace).toHaveAttribute('href', `/pedidos/nuevo?cliente_id=${tienda.id}`);
+    await expect(page.getByText('La tienda está inactiva')).toHaveCount(0);
+    await enlace.click();
+    await expect(page).toHaveURL(new RegExp(`/pedidos/nuevo\\?cliente_id=${tienda.id}$`));
+    await expect(page.getByLabel('Tienda')).toHaveValue(String(tienda.id));
+
+    await estadoClienteApi(request, token, tienda.id, 'inactivo');
+    await page.goto(`/tiendas/${tienda.id}`);
+    const boton = page.getByRole('button', { name: 'Nuevo pedido' });
+    await expect(boton).toBeDisabled();
+    await expect(page.getByRole('link', { name: 'Nuevo pedido' })).toHaveCount(0);
+    await expect(boton).toHaveAttribute('aria-describedby', 'motivo-nuevo-pedido');
+    await expect(page.locator('#motivo-nuevo-pedido')).toHaveText('La tienda está inactiva: actívela para registrar pedidos.');
+  });
+});
+
+// --- Acceso del repartidor (CA-02, TP-02) ---
+
+test.describe('Acceso del repartidor a pedidos (CA-02, TP-02)', () => {
+  test.skip(!hayCredenciales || !hayRepartidor, 'Faltan credenciales de prueba o el repartidor de prueba.');
+
+  test('W95 (CA-02, TP-02): el panel no deja entrar al repartidor y su token recibe 403 en GET y POST /api/pedidos', async ({ page, request }) => {
+    await asegurarRepartidor(request);
+
+    // Panel: sin sesión no se llega a /pedidos y el login del repartidor se rechaza (sin sesión guardada).
+    await page.goto('/login');
+    await iniciarSesionUI(page, repartidor);
+    await expect(page.getByRole('alert')).toContainText('Esta cuenta no tiene acceso al panel web');
+    await expect(page).toHaveURL(/\/login$/);
+    expect(await page.evaluate(() => sessionStorage.getItem('distrigo.sesion'))).toBeNull();
+    await page.goto('/pedidos');
+    await expect(page).toHaveURL(/\/login$/);
+
+    // API: el token que el repartidor obtiene desde el cliente móvil no sirve para pedidos.
+    const { token } = await loginApi(request, repartidor, 'movil');
+    const lista = await request.get(`${API}/pedidos`, conAuth(token));
+    expect(lista.status()).toBe(403);
+    expect((await lista.json()).codigo).toBe('ACCESO_DENEGADO');
+
+    const { tienda, prodA } = await prepararDatos(request);
+    const crear = await request.post(`${API}/pedidos`, {
+      ...conAuth(token),
+      data: { cliente_id: tienda.id, tipo_pago: 'contado', lineas: [{ producto_id: prodA.id, cantidad: 1 }] },
+    });
+    expect(crear.status()).toBe(403);
+    expect((await crear.json()).codigo).toBe('ACCESO_DENEGADO');
   });
 });

@@ -168,11 +168,25 @@ export default function TiendaDetallePage() {
           <Link to="/tiendas" className="boton boton--secundario">
             Volver a tiendas
           </Link>
-          <Boton onClick={abrirEdicion} cargando={abriendoEdicion} textoCargando="Abriendo…">
+          {activo ? (
+            <Link to={`/pedidos/nuevo?cliente_id=${t.id}`} className="boton boton--primario">
+              Nuevo pedido
+            </Link>
+          ) : (
+            <Boton disabled aria-describedby="motivo-nuevo-pedido">
+              Nuevo pedido
+            </Boton>
+          )}
+          <Boton variante="secundario" onClick={abrirEdicion} cargando={abriendoEdicion} textoCargando="Abriendo…">
             Editar
           </Boton>
         </div>
       </div>
+      {!activo && (
+        <p id="motivo-nuevo-pedido" className="campo__ayuda">
+          La tienda está inactiva: actívela para registrar pedidos.
+        </p>
+      )}
 
       <div className="ficha-tienda">
         <section className="ficha-producto ficha-tienda__datos" aria-label="Datos de la tienda">
