@@ -8,5 +8,6 @@ import './styles/login.css';
 import './styles/inventario.css';
 import './styles/clientes.css';
 import './styles/pedidos.css';
+import './styles/despachos.css';
 
 createRoot(document.getElementById('root')).render(<App />);

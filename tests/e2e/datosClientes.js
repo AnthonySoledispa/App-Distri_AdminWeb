@@ -12,8 +12,12 @@ async function enviar(request, metodo, ruta, token, datos) {
   return cuerpo.data;
 }
 
-export const crearRutaApi = (request, token, { nombre, descripcion } = {}) =>
-  enviar(request, 'post', '/rutas', token, { nombre: nombre ?? `E2E Ruta ${marca()}`, ...(descripcion ? { descripcion } : {}) });
+export const crearRutaApi = (request, token, { nombre, descripcion, dias_visita } = {}) =>
+  enviar(request, 'post', '/rutas', token, {
+    nombre: nombre ?? `E2E Ruta ${marca()}`,
+    ...(descripcion ? { descripcion } : {}),
+    ...(dias_visita ? { dias_visita } : {}),
+  });
 
 export const crearClienteApi = (request, token, datos = {}) =>
   enviar(request, 'post', '/clientes', token, {
