@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, api, construirQuery, registrarManejadorSesionInvalida, solicitar } from '../../src/services/api/cliente.js';
+import { ApiError, api, construirQuery, descargar, registrarManejadorSesionInvalida, solicitar } from '../../src/services/api/cliente.js';
 import { guardarSesion, leerSesion } from '../../src/services/almacenSesion.js';
 
 function crearAlmacenFalso() {
@@ -162,5 +162,50 @@ describe('cliente HTTP', () => {
     expect(opciones.method).toBe('DELETE');
     expect(opciones.body).toBeUndefined();
     expect(opciones.headers['Content-Type']).toBeUndefined();
+  });
+
+  describe('U30 descargar', () => {
+    const cabeceras = (valor) => ({ get: (n) => (n.toLowerCase() === 'content-disposition' ? valor : null) });
+
+    it('200 con PDF devuelve blob y nombre de Content-Disposition, con el mismo token', async () => {
+      guardarSesion({ token: 'tok', ultimaActividad: 1 });
+      const blob = new Blob(['%PDF'], { type: 'application/pdf' });
+      fetchFalso.mockResolvedValue({
+        status: 200,
+        headers: cabeceras('attachment; filename="NE-000123.pdf"'),
+        blob: async () => blob,
+      });
+      const r = await descargar('/pedidos/5/nota-entrega');
+      expect(r.blob).toBe(blob);
+      expect(r.nombre).toBe('NE-000123.pdf');
+      expect(fetchFalso.mock.calls[0][0]).toContain('/pedidos/5/nota-entrega');
+      expect(fetchFalso.mock.calls[0][1].headers.Authorization).toBe('Bearer tok');
+      expect(leerSesion().ultimaActividad).toBeGreaterThan(1);
+    });
+
+    it('sin Content-Disposition usa el nombre por defecto', async () => {
+      fetchFalso.mockResolvedValue({ status: 200, headers: cabeceras(null), blob: async () => new Blob(['x']) });
+      expect((await descargar('/x')).nombre).toBe('descarga');
+      expect((await descargar('/x', { nombreDefecto: 'nota.pdf' })).nombre).toBe('nota.pdf');
+    });
+
+    it('409 JSON lanza ApiError con el código del backend', async () => {
+      guardarSesion({ token: 'tok', ultimaActividad: 1 });
+      fetchFalso.mockResolvedValue(respuesta(409, { ok: false, codigo: 'NOTA_NO_DISPONIBLE', mensaje: 'No disponible.' }));
+      const e = await descargar('/pedidos/5/nota-entrega').catch((x) => x);
+      expect(e).toBeInstanceOf(ApiError);
+      expect(e.estado).toBe(409);
+      expect(e.codigo).toBe('NOTA_NO_DISPONIBLE');
+      expect(leerSesion().ultimaActividad).toBeGreaterThan(1);
+    });
+
+    it('401 llama al manejador de sesión inválida', async () => {
+      const manejador = vi.fn();
+      registrarManejadorSesionInvalida(manejador);
+      guardarSesion({ token: 'tok', ultimaActividad: 1 });
+      fetchFalso.mockResolvedValue(respuesta(401, { ok: false, codigo: 'TOKEN_INVALIDO', mensaje: 'x' }));
+      await expect(descargar('/pedidos/5/nota-entrega')).rejects.toMatchObject({ codigo: 'TOKEN_INVALIDO', estado: 401 });
+      expect(manejador).toHaveBeenCalledWith('TOKEN_INVALIDO');
+    });
   });
 });

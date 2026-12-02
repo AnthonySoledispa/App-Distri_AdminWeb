@@ -51,6 +51,17 @@ export const MENSAJES = {
   PEDIDO_NO_ENCONTRADO: 'El pedido no existe.',
   PEDIDO_NO_CANCELABLE: 'Solo un pedido pendiente puede cancelarse.',
   TRANSICION_NO_PERMITIDA: 'El cambio de estado no está permitido para este pedido.',
+  PEDIDO_NO_DESPACHABLE: 'Solo un pedido pendiente puede despacharse.',
+  RUTA_SIN_REPARTIDOR: 'Esta ruta no tiene repartidor asignado para esa fecha.',
+  REPARTIDOR_INACTIVO: 'El repartidor está inactivo. Elija otro.',
+  REPARTIDOR_NO_ENCONTRADO: 'El repartidor no existe.',
+  USUARIO_NO_REPARTIDOR: 'El usuario seleccionado no es un repartidor.',
+  ASIGNACION_DUPLICADA: 'Esa ruta ya tiene un repartidor asignado en esa fecha.',
+  ASIGNACION_EN_USO: 'No se puede eliminar: la asignación tiene pedidos despachados.',
+  ASIGNACION_NO_ENCONTRADA: 'La asignación ya no existe.',
+  ASIGNACION_PASADA: 'No se puede cambiar el repartidor de una asignación de un día pasado sin entregas pendientes.',
+  RUTA_CON_ASIGNACIONES: 'No se puede desactivar: la ruta tiene repartidores asignados desde hoy en adelante. Quite esas asignaciones primero.',
+  NOTA_NO_DISPONIBLE: 'La nota de entrega solo existe para pedidos despachados o entregados.',
 };
 
 export const CODIGOS_CLIENTES = [
@@ -65,6 +76,20 @@ export const CODIGOS_CLIENTES = [
 ];
 
 export const CODIGOS_PEDIDOS = ['PEDIDO_NO_ENCONTRADO', 'PEDIDO_NO_CANCELABLE', 'TRANSICION_NO_PERMITIDA'];
+
+export const CODIGOS_DESPACHOS = [
+  'PEDIDO_NO_DESPACHABLE',
+  'RUTA_SIN_REPARTIDOR',
+  'REPARTIDOR_INACTIVO',
+  'REPARTIDOR_NO_ENCONTRADO',
+  'USUARIO_NO_REPARTIDOR',
+  'ASIGNACION_DUPLICADA',
+  'ASIGNACION_EN_USO',
+  'ASIGNACION_NO_ENCONTRADA',
+  'ASIGNACION_PASADA',
+  'RUTA_CON_ASIGNACIONES',
+  'NOTA_NO_DISPONIBLE',
+];
 
 export const CODIGOS_INVENTARIO = [
   'UNIDAD_DUPLICADA',
@@ -151,7 +176,8 @@ export function mensajeError(e) {
       if (
         CODIGOS_INVENTARIO.includes(e.codigo) ||
         CODIGOS_CLIENTES.includes(e.codigo) ||
-        CODIGOS_PEDIDOS.includes(e.codigo)
+        CODIGOS_PEDIDOS.includes(e.codigo) ||
+        CODIGOS_DESPACHOS.includes(e.codigo)
       )
         return MENSAJES[e.codigo];
       if (esServicioNoDisponible(e)) return MENSAJES.SERVICIO_NO_DISPONIBLE;
