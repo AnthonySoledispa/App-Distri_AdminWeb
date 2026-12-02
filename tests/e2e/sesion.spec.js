@@ -143,18 +143,34 @@ test.describe('Sesión y navegación (RF-03, RF-05, RF-06)', () => {
     }
   });
 
-  test('W18: el menú tiene 5 enlaces y 4 secciones deshabilitadas', async ({ page, request }) => {
+  test('W18: el menú tiene 6 enlaces y 3 secciones deshabilitadas', async ({ page, request }) => {
     await entrarComoAdmin(page, request);
     const barra = page.getByRole('navigation', { name: 'Principal' });
-    await expect(barra.locator('a')).toHaveCount(5);
-    await expect(barra.locator('[aria-disabled="true"]')).toHaveCount(4);
-    await expect(barra.getByText('Próximamente')).toHaveCount(4);
+    await expect(barra.locator('a')).toHaveCount(6);
+    await expect(barra.locator('[aria-disabled="true"]')).toHaveCount(3);
+    await expect(barra.getByText('Próximamente')).toHaveCount(3);
     await expect(barra.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
 
     // En una subsección de productos, "Productos" sigue marcado como actual (el contador no altera los conteos).
     await page.goto('/productos/alertas');
     await expect(barra.getByRole('link', { name: /^Productos/ })).toHaveAttribute('aria-current', 'page');
-    await expect(barra.locator('a')).toHaveCount(5);
+    await expect(barra.locator('a')).toHaveCount(6);
+  });
+
+  test('menú Rutas lleva a /rutas y /tiendas/rutas sigue siendo el CRUD de rutas', async ({ page, request }) => {
+    await entrarComoAdmin(page, request);
+    const barra = page.getByRole('navigation', { name: 'Principal' });
+    await barra.getByRole('link', { name: 'Rutas' }).click();
+    await expect(page).toHaveURL(/\/rutas$/);
+    await expect(page).toHaveTitle('Rutas del día | DistriGO');
+    await expect(barra.getByRole('link', { name: 'Rutas' })).toHaveAttribute('aria-current', 'page');
+    await expect(barra.getByRole('link', { name: 'Tiendas' })).not.toHaveAttribute('aria-current', 'page');
+
+    await page.goto('/tiendas/rutas');
+    await expect(page).toHaveTitle('Rutas de tiendas | DistriGO');
+    await expect(page.getByRole('button', { name: 'Nueva ruta' })).toBeVisible();
+    await expect(barra.getByRole('link', { name: 'Rutas', exact: true })).not.toHaveAttribute('aria-current', 'page');
+    await expect(barra.getByRole('link', { name: 'Tiendas' })).toHaveAttribute('aria-current', 'page');
   });
 
   test('menú colapsable en tablet: abre con el botón y cierra con Esc', async ({ page, request }) => {

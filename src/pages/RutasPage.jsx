@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { cambiarEstadoRuta, listarRutas } from '../services/api/rutas.js';
 import { mensajeError, MENSAJES } from '../utils/mensajesError.js';
 import { ESTADOS } from '../utils/validacionesUsuario.js';
@@ -96,8 +97,8 @@ export default function RutasPage() {
       <SubnavTiendas />
       <div className="pagina__encabezado">
         <p>
-          Agrupe las tiendas por zona de reparto. Los días de visita y los repartidores se asignarán en el módulo de
-          Despachos y rutas.
+          Agrupe las tiendas por zona de reparto. Los repartidores de cada día se asignan en{' '}
+          <Link to="/rutas">Rutas del día</Link>.
         </p>
         <div className="pagina__acciones">
           <CampoSelect
