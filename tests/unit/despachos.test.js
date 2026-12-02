@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DIAS_SEMANA,
+  alternarDia,
+  normalizarDias,
   avisoDiaVisita,
   diaSemana,
   formatearFechaHoraLocal,
@@ -25,6 +27,16 @@ describe('U28 utilidades de despachos', () => {
     expect(textoDias([])).toBe('Sin día');
     expect(textoDias(null)).toBe('Sin día');
     expect(textoDias(undefined)).toBe('Sin día');
+  });
+
+  it('alternarDia y normalizarDias: orden de semana, sin repetidos ni valores raros', () => {
+    expect(alternarDia([], 'jueves')).toEqual(['jueves']);
+    expect(alternarDia(['jueves'], 'lunes')).toEqual(['lunes', 'jueves']);
+    expect(alternarDia(['lunes', 'jueves'], 'lunes')).toEqual(['jueves']);
+    expect(alternarDia(['lunes'], 'lunes')).toEqual([]);
+    expect(alternarDia(null, 'domingo')).toEqual(['domingo']);
+    expect(normalizarDias(['jueves', 'x', 'lunes', 'lunes'])).toEqual(['lunes', 'jueves']);
+    expect(normalizarDias('lunes')).toEqual([]);
   });
 
   it('diaSemana: sin zona horaria, incluye domingo y cambio de año', () => {

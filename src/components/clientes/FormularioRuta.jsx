@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { actualizarRuta, crearRuta } from '../../services/api/rutas.js';
 import { clasificarError } from '../../utils/erroresFormulario.js';
+import { DIAS_SEMANA, alternarDia, normalizarDias } from '../../utils/despachos.js';
 import { MENSAJES } from '../../utils/mensajesError.js';
 import { validarRuta } from '../../utils/validacionesClientes.js';
 import Modal from '../ui/Modal.jsx';
@@ -9,12 +10,16 @@ import CampoTexto from '../ui/CampoTexto.jsx';
 import CampoArea from '../ui/CampoArea.jsx';
 import Alerta from '../ui/Alerta.jsx';
 
-const CAMPOS = ['nombre', 'descripcion'];
+const CAMPOS = ['nombre', 'descripcion', 'dias_visita'];
 
 /** Modal de crear/editar ruta. `ruta` es null para crear. El PUT lleva solo lo cambiado. */
 export default function FormularioRuta({ ruta, onGuardado, onCerrar, onNoExiste }) {
   const editando = Boolean(ruta);
-  const [valores, setValores] = useState({ nombre: ruta?.nombre ?? '', descripcion: ruta?.descripcion ?? '' });
+  const [valores, setValores] = useState({
+    nombre: ruta?.nombre ?? '',
+    descripcion: ruta?.descripcion ?? '',
+    dias: normalizarDias(ruta?.dias_visita),
+  });
   const [errores, setErrores] = useState({});
   const [errorGeneral, setErrorGeneral] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -23,6 +28,11 @@ export default function FormularioRuta({ ruta, onGuardado, onCerrar, onNoExiste 
   const cambia = (campo) => (e) => {
     setValores((v) => ({ ...v, [campo]: e.target.value }));
     if (errores[campo]) setErrores((er) => ({ ...er, [campo]: undefined }));
+  };
+
+  const alternar = (valor) => {
+    setValores((v) => ({ ...v, dias: alternarDia(v.dias, valor) }));
+    if (errores.dias_visita) setErrores((er) => ({ ...er, dias_visita: undefined }));
   };
 
   function enfocar(mapa) {
@@ -45,6 +55,9 @@ export default function FormularioRuta({ ruta, onGuardado, onCerrar, onNoExiste 
       cuerpo = {};
       if (nombre !== ruta.nombre) cuerpo.nombre = nombre;
       if (descripcion !== (ruta.descripcion ?? '')) cuerpo.descripcion = descripcion || null;
+      // Solo se envían los días si cambiaron; [] los borra, sin el campo el backend los conserva.
+      const antes = normalizarDias(ruta.dias_visita);
+      if (antes.join() !== valores.dias.join()) cuerpo.dias_visita = valores.dias;
       if (Object.keys(cuerpo).length === 0) {
         setErrorGeneral('No hay cambios para guardar.');
         return undefined;
@@ -52,6 +65,8 @@ export default function FormularioRuta({ ruta, onGuardado, onCerrar, onNoExiste 
     } else {
       cuerpo = { nombre };
       if (descripcion) cuerpo.descripcion = descripcion;
+      // Al crear, el campo solo viaja si el usuario marcó algún día (sin días = sin el campo).
+      if (valores.dias.length) cuerpo.dias_visita = valores.dias;
     }
 
     setEnviando(true);
@@ -96,6 +111,35 @@ export default function FormularioRuta({ ruta, onGuardado, onCerrar, onNoExiste 
             error={errores.descripcion}
             maxLength={255}
           />
+          <fieldset
+            className="grupo-radios"
+            aria-describedby={`dias-ayuda${errores.dias_visita ? ' dias-error' : ''}`}
+          >
+            <legend>Días de visita</legend>
+            <div className="grupo-radios__opciones">
+              {DIAS_SEMANA.map((d) => (
+                <label key={d.valor} className="grupo-radios__opcion">
+                  <input
+                    type="checkbox"
+                    name="dias_visita"
+                    value={d.valor}
+                    checked={valores.dias.includes(d.valor)}
+                    onChange={() => alternar(d.valor)}
+                    aria-invalid={errores.dias_visita ? 'true' : undefined}
+                  />
+                  {d.etiqueta}
+                </label>
+              ))}
+            </div>
+            <span id="dias-ayuda" className="campo__ayuda">
+              Opcional: los días en que se visita esta ruta.
+            </span>
+            {errores.dias_visita && (
+              <span id="dias-error" className="campo__error">
+                {errores.dias_visita}
+              </span>
+            )}
+          </fieldset>
         </div>
         <div className="modal__pie">
           <Boton variante="secundario" onClick={onCerrar} disabled={enviando}>

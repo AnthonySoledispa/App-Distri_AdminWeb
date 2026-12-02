@@ -15,6 +15,18 @@ export const DIAS_SEMANA = [
   { valor: 'domingo', etiqueta: 'Domingo' },
 ];
 
+/** Deja solo valores válidos y sin repetir, en orden de semana. Cualquier otra cosa -> []. */
+export function normalizarDias(dias) {
+  if (!Array.isArray(dias)) return [];
+  return DIAS_SEMANA.filter((d) => dias.includes(d.valor)).map((d) => d.valor);
+}
+
+/** Marca o desmarca un día y devuelve un arreglo nuevo en orden de semana. */
+export function alternarDia(dias, valor) {
+  const actuales = normalizarDias(dias);
+  return normalizarDias(actuales.includes(valor) ? actuales.filter((d) => d !== valor) : [...actuales, valor]);
+}
+
 /** ['jueves','lunes'] -> "Lunes, Jueves" (orden de semana); sin días -> "Sin día". */
 export function textoDias(dias) {
   if (!Array.isArray(dias) || dias.length === 0) return 'Sin día';
