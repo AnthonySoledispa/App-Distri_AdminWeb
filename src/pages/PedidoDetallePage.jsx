@@ -101,12 +101,13 @@ export default function PedidoDetallePage() {
     setDescargando(true);
     let url = null;
     try {
-      const { blob, nombre } = await descargarNotaEntrega(id);
+      // El nombre lo da el servidor (Content-Disposition); el número de la ficha solo es el respaldo.
+      const respaldo = pedido?.despacho?.nota_numero ? `${pedido.despacho.nota_numero}.pdf` : undefined;
+      const { blob, nombre } = await descargarNotaEntrega(id, respaldo);
       url = URL.createObjectURL(blob);
       const enlace = document.createElement('a');
       enlace.href = url;
-      // Content-Disposition no es legible entre orígenes (CORS no lo expone): se prefiere el número de la ficha.
-      enlace.download = pedido?.despacho?.nota_numero ? `${pedido.despacho.nota_numero}.pdf` : nombre;
+      enlace.download = nombre;
       document.body.appendChild(enlace);
       enlace.click();
       enlace.remove();

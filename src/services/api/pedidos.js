@@ -5,4 +5,6 @@ export const obtenerPedido = (id, opciones = {}) => api.get(`/pedidos/${id}`, op
 export const crearPedido = (datos) => api.post('/pedidos', datos);
 export const cancelarPedido = (id, motivo) => api.patch(`/pedidos/${id}/cancelar`, { motivo });
 export const despacharPedido = (id, datos = {}) => api.post(`/pedidos/${id}/despachar`, datos);
-export const descargarNotaEntrega = (id) => descargar(`/pedidos/${id}/nota-entrega`, { nombreDefecto: 'nota-entrega.pdf' });
+// El nombre sale del Content-Disposition del servidor (expuesto por CORS); `nombreDefecto` solo si no viniera.
+export const descargarNotaEntrega = (id, nombreDefecto = 'nota-entrega.pdf') =>
+  descargar(`/pedidos/${id}/nota-entrega`, { nombreDefecto });
