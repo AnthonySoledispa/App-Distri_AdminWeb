@@ -1,7 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { API, conAuth, entrarComoAdmin, hayCredenciales, hayRepartidor, iniciarSesionUI, loginApi, repartidor } from './credenciales.js';
 import { DIAS_SEMANA, diaSemana, hoyLocal } from '../../src/utils/despachos.js';
-import { json } from './datosClientes.js';
+import { readFileSync } from 'node:fs';
+import { crearClienteApi, json } from './datosClientes.js';
+import { crearPedidoApi } from './datosPedidos.js';
+import { crearProductoApi, datosBase, enPantalla, obtenerProductoApi } from './datosInventario.js';
 import {
   crearAsignacionApi,
   crearRutaApi,
@@ -185,5 +188,182 @@ test.describe('Rutas del día: permisos y errores', () => {
     await expect(
       page.getByRole('table', { name: 'Repartidores asignados a las rutas del día' }).or(page.getByText(/No hay repartidores asignados/)),
     ).toBeVisible();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Despacho desde la ficha del pedido (RF-35, RF-38, CA-05)
+// ---------------------------------------------------------------------------------------------------------------
+async function pedidoPendienteApi(request, token, { ruta, cantidad = 3, stock = 20 }) {
+  const tienda = await crearClienteApi(request, token, { ruta_id: ruta.id });
+  const base = await datosBase(request, token);
+  const producto = await crearProductoApi(request, token, { ...base, precio_venta: 10, stock_inicial: stock });
+  const pedido = await crearPedidoApi(request, token, {
+    cliente_id: tienda.id,
+    tipo_pago: 'contado',
+    lineas: [{ producto_id: producto.id, cantidad }],
+  });
+  return { tienda, producto, pedido, unidad: base.unidad };
+}
+
+const botonDespacharDialogo = (dialogo) => dialogo.getByRole('button', { name: 'Despachar', exact: true });
+
+test.describe('Despacho desde la ficha del pedido', () => {
+  test.skip(!hayCredenciales || !hayRepartidor, 'Faltan credenciales de prueba (E2E_* o .env del backend).');
+
+  test('W101 (CA-05, TP-05): despachar baja el stock exactamente, queda Despachado y el historial lo registra', async ({ page, request }) => {
+    const token = await tokenAdmin(request);
+    const hoy = hoyLocal();
+    const ruta = await crearRutaApi(request, token);
+    const rep = await repartidorPrueba(request, token);
+    await crearAsignacionApi(request, token, { ruta_id: ruta.id, repartidor_id: rep.id, fecha: hoy });
+    const { producto, pedido } = await pedidoPendienteApi(request, token, { ruta, cantidad: 3, stock: 20 });
+
+    await entrarComoAdmin(page, request, `/pedidos/${pedido.id}`);
+    await expect(page.getByRole('heading', { name: pedido.numero })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nota de entrega (PDF)' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Despachar', exact: true }).click();
+
+    const dialogo = page.getByRole('dialog', { name: `Despachar pedido ${pedido.numero}` });
+    await expect(dialogo.getByLabel('Ruta')).toHaveValue(String(ruta.id));
+    await expect(dialogo.getByLabel('Fecha de entrega')).toHaveValue(hoy);
+    await expect(dialogo.getByText(`Repartidor: ${rep.nombre}`)).toBeVisible();
+    await expect(dialogo.getByText('Al despachar se descuenta este stock del inventario.')).toBeVisible();
+    await expect(dialogo.getByRole('list', { name: 'Productos del pedido' })).toContainText(producto.nombre);
+
+    // Sin ruta_id en el cuerpo: se despacha por la ruta de la tienda.
+    const envios = [];
+    page.on('request', (q) => {
+      if (q.method() === 'POST' && /\/despachar$/.test(q.url())) envios.push(q.postDataJSON());
+    });
+    await botonDespacharDialogo(dialogo).click();
+    await expect(dialogo).toHaveCount(0);
+    await expect(page.getByText(/Pedido despachado\. Nota NE-\d{6} generada\./)).toBeVisible();
+    expect(envios).toEqual([{ fecha_entrega: hoy }]);
+
+    const seccion = page.getByRole('region', { name: 'Despacho' });
+    await expect(seccion).toContainText(ruta.nombre);
+    await expect(seccion).toContainText(rep.nombre);
+    await expect(seccion).toContainText(enPantalla(hoy));
+    await expect(seccion).toContainText(/Despachado el\s*\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/);
+    await expect(seccion).toContainText(/NE-\d{6}/);
+    await expect(seccion.getByRole('link', { name: 'Ver hoja de ruta' })).toHaveAttribute('href', /\/rutas\/asignaciones\/\d+$/);
+    await expect(page.getByRole('button', { name: 'Despachar', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Cancelar pedido' })).toHaveCount(0);
+
+    const items = page.getByRole('list', { name: 'Historial de estados' }).getByRole('listitem');
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(1)).toContainText('De Pendiente a Despachado');
+    await expect(items.nth(1)).toContainText(`Nota: Ruta ${ruta.nombre}`);
+
+    // El stock bajó exactamente la cantidad del pedido.
+    const p = await obtenerProductoApi(request, token, producto.id);
+    expect(Number(p.stock_actual)).toBe(17);
+  });
+
+  test('W102 (D4): ruta sin repartidor para la fecha avisa con enlace; el backend responde 409 y el pedido sigue pendiente', async ({ page, request }) => {
+    const token = await tokenAdmin(request);
+    const hoy = hoyLocal();
+    const ruta = await crearRutaApi(request, token);
+    const { pedido } = await pedidoPendienteApi(request, token, { ruta });
+
+    await entrarComoAdmin(page, request, `/pedidos/${pedido.id}`);
+    await page.getByRole('button', { name: 'Despachar', exact: true }).click();
+    const dialogo = page.getByRole('dialog', { name: `Despachar pedido ${pedido.numero}` });
+    const aviso = dialogo.getByRole('status').filter({ hasText: 'Esta ruta no tiene repartidor asignado para esa fecha.' });
+    await expect(aviso).toBeVisible();
+    await expect(aviso.getByRole('link', { name: 'Asignar en Rutas del día' })).toHaveAttribute('href', `/rutas?fecha=${hoy}`);
+
+    await botonDespacharDialogo(dialogo).click();
+    await expect(dialogo.getByRole('alert')).toContainText('Esta ruta no tiene repartidor asignado para esa fecha.');
+    await expect(dialogo).toBeVisible();
+    await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(dialogo).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Despachar', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Despacho' })).toHaveCount(0);
+  });
+
+  test('W103 (RB-01): 409 STOCK_INSUFICIENTE al despachar muestra "Disponible: N" por línea y nada cambia', async ({ page, request }) => {
+    // Con la API pública no hay forma de dejar el stock vendible por debajo de lo ya comprometido
+    // (ajustes y pedidos lo respetan), así que el 409 se simula con la forma exacta del backend.
+    const token = await tokenAdmin(request);
+    const ruta = await crearRutaApi(request, token);
+    const rep = await repartidorPrueba(request, token);
+    await crearAsignacionApi(request, token, { ruta_id: ruta.id, repartidor_id: rep.id, fecha: hoyLocal() });
+    const { producto, pedido, unidad } = await pedidoPendienteApi(request, token, { ruta, cantidad: 3, stock: 20 });
+    await page.route(/\/api\/pedidos\/\d+\/despachar$/, (r) =>
+      r.fulfill(
+        json(
+          {
+            ok: false,
+            codigo: 'STOCK_INSUFICIENTE',
+            mensaje: 'Stock insuficiente. Disponible: 1.',
+            detalles: {
+              producto_id: producto.id,
+              disponible: 1,
+              lineas: [
+                { producto_id: producto.id, producto_nombre: producto.nombre, solicitado: 3, disponible: 1, unidad_abreviatura: unidad.abreviatura },
+              ],
+            },
+          },
+          409,
+        ),
+      ),
+    );
+
+    await entrarComoAdmin(page, request, `/pedidos/${pedido.id}`);
+    await page.getByRole('button', { name: 'Despachar', exact: true }).click();
+    const dialogo = page.getByRole('dialog', { name: `Despachar pedido ${pedido.numero}` });
+    await botonDespacharDialogo(dialogo).click();
+    await expect(dialogo.getByRole('alert')).toContainText('Stock insuficiente.');
+    const faltantes = dialogo.getByRole('list', { name: 'Productos sin stock suficiente' });
+    await expect(faltantes).toContainText(producto.nombre);
+    await expect(faltantes).toContainText(`Disponible: 1 ${unidad.abreviatura}`);
+    await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(page.getByRole('region', { name: 'Despacho' })).toHaveCount(0);
+    const p = await obtenerProductoApi(request, token, producto.id);
+    expect(Number(p.stock_actual)).toBe(20);
+    const ficha = await request.get(`${API}/pedidos/${pedido.id}`, conAuth(token));
+    expect((await ficha.json()).data.estado).toBe('pendiente');
+  });
+
+  test('W104 (RF-38): la nota de entrega se descarga como NE-xxxxxx.pdf y un 409 muestra NOTA_NO_DISPONIBLE', async ({ page, request }) => {
+    const token = await tokenAdmin(request);
+    const ruta = await crearRutaApi(request, token);
+    const rep = await repartidorPrueba(request, token);
+    await crearAsignacionApi(request, token, { ruta_id: ruta.id, repartidor_id: rep.id, fecha: hoyLocal() });
+    const { pedido } = await pedidoDespachadoApi(request, token, { ruta, fecha: hoyLocal() });
+
+    await entrarComoAdmin(page, request, `/pedidos/${pedido.id}`);
+    const [descarga] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Nota de entrega (PDF)' }).click(),
+    ]);
+    expect(descarga.suggestedFilename()).toMatch(/^NE-\d{6}\.pdf$/);
+    expect(readFileSync(await descarga.path()).subarray(0, 4).toString()).toBe('%PDF');
+
+    await page.route(/\/api\/pedidos\/\d+\/nota-entrega$/, (r) =>
+      r.fulfill(json({ ok: false, codigo: 'NOTA_NO_DISPONIBLE', mensaje: 'x' }, 409)),
+    );
+    await page.getByRole('button', { name: 'Nota de entrega (PDF)' }).click();
+    await expect(page.getByText('La nota de entrega solo existe para pedidos despachados o entregados.')).toBeVisible();
+  });
+});
+
+test.describe('Ficha del pedido: cambio de id (pendiente del M4)', () => {
+  test.skip(!hayCredenciales, 'Faltan credenciales de prueba (E2E_* o .env del backend).');
+
+  test('W110: de un pedido inexistente a uno válido sin recargar se muestra el pedido', async ({ page, request }) => {
+    const token = await tokenAdmin(request);
+    const ruta = await crearRutaApi(request, token);
+    const { pedido } = await pedidoPendienteApi(request, token, { ruta });
+    await entrarComoAdmin(page, request, '/pedidos/999999999');
+    await expect(page.getByText('El pedido no existe.')).toBeVisible();
+    await page.evaluate((id) => {
+      window.history.pushState({}, '', `/pedidos/${id}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, pedido.id);
+    await expect(page.getByRole('heading', { name: pedido.numero })).toBeVisible();
+    await expect(page.getByText('El pedido no existe.')).toHaveCount(0);
   });
 });

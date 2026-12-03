@@ -17,7 +17,11 @@ export default function HistorialEstados({ historial = [] }) {
           <p className="historial-estados__meta">
             {formatearFecha(h.creado_en, '—')} · {h.usuario_nombre || 'Usuario desconocido'}
           </p>
-          {h.motivo && <p className="historial-estados__motivo">Motivo: {h.motivo}</p>}
+          {h.motivo && (
+            <p className="historial-estados__motivo">
+              {h.estado_nuevo === 'cancelado' ? 'Motivo' : 'Nota'}: {h.motivo}
+            </p>
+          )}
         </li>
       ))}
     </ol>

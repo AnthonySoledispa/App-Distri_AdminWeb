@@ -463,7 +463,7 @@ test.describe('Ficha del pedido y cancelación', () => {
     await expect(page.getByText('Pendiente').first()).toBeVisible();
     await expect(page.getByRole('link', { name: tienda.nombre })).toHaveAttribute('href', `/tiendas/${tienda.id}`);
     await expect(page.getByTestId('total-ficha')).toContainText(dinero('20,00'));
-    await expect(page.getByText('El despacho y la entrega se gestionarán en el módulo Despachos y rutas.')).toBeVisible();
+    await expect(page.getByText(/se gestionarán en el módulo/)).toHaveCount(0);
     const historial = page.getByRole('list', { name: 'Historial de estados' });
     await expect(historial.getByRole('listitem')).toHaveCount(1);
     await expect(historial.getByRole('listitem')).toContainText('Creado (Pendiente)');

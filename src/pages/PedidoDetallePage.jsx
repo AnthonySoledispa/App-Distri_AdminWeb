@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { cancelarPedido, obtenerPedido } from '../services/api/pedidos.js';
+import { cancelarPedido, descargarNotaEntrega, obtenerPedido } from '../services/api/pedidos.js';
 import { formatearDia, formatearMoneda } from '../utils/formato.js';
+import { formatearFechaHoraLocal, puedeDespachar } from '../utils/despachos.js';
 import { mensajeError, MENSAJES } from '../utils/mensajesError.js';
 import { ESTADOS_PEDIDO, MOTIVO_MAX, puedeCancelar, TIPOS_PAGO, validarMotivo } from '../utils/pedidos.js';
 import { useAviso } from '../hooks/useAviso.js';
@@ -13,6 +14,7 @@ import CampoArea from '../components/ui/CampoArea.jsx';
 import DialogoConfirmacion from '../components/ui/DialogoConfirmacion.jsx';
 import TablaLineasPedido from '../components/pedidos/TablaLineasPedido.jsx';
 import HistorialEstados from '../components/pedidos/HistorialEstados.jsx';
+import DialogoDespacho from '../components/pedidos/DialogoDespacho.jsx';
 
 const ID_MOTIVO = 'motivo-cancelacion';
 
@@ -33,6 +35,8 @@ export default function PedidoDetallePage() {
   const [errorMotivo, setErrorMotivo] = useState('');
   const [errorDialogo, setErrorDialogo] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [despachando, setDespachando] = useState(false);
+  const [descargando, setDescargando] = useState(false);
 
   const recargar = useCallback(() => setRecarga((n) => n + 1), []);
 
@@ -54,7 +58,10 @@ export default function PedidoDetallePage() {
     setPedido(null);
     setError('');
     setDialogo(false);
-  }, [id]);
+    setDespachando(false);
+    // Al pasar de un id inexistente a uno válido sin desmontar, no debe quedar "El pedido no existe.".
+    setNoExiste(!idValido);
+  }, [id, idValido]);
 
   useEffect(() => {
     if (!idValido) {
@@ -75,6 +82,41 @@ export default function PedidoDetallePage() {
       });
     return () => control.abort();
   }, [id, idValido, recarga]);
+
+  function despachado(actualizado) {
+    setPedido(actualizado);
+    setDespachando(false);
+    const nota = actualizado.despacho?.nota_numero;
+    mostrarAviso(nota ? `Pedido despachado. Nota ${nota} generada.` : 'Pedido despachado.');
+  }
+
+  function despachoYaNoAplica(mensaje) {
+    setDespachando(false);
+    mostrarAviso(mensaje, 'error');
+    recargar();
+  }
+
+  async function bajarNota() {
+    if (descargando) return;
+    setDescargando(true);
+    let url = null;
+    try {
+      const { blob, nombre } = await descargarNotaEntrega(id);
+      url = URL.createObjectURL(blob);
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      // Content-Disposition no es legible entre orígenes (CORS no lo expone): se prefiere el número de la ficha.
+      enlace.download = pedido?.despacho?.nota_numero ? `${pedido.despacho.nota_numero}.pdf` : nombre;
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+    } catch (err) {
+      mostrarAviso(mensajeError(err), 'error');
+    } finally {
+      if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDescargando(false);
+    }
+  }
 
   function abrirDialogo() {
     setMotivo('');
@@ -172,6 +214,7 @@ export default function PedidoDetallePage() {
           <Link to="/pedidos" className="boton boton--secundario">
             Volver a pedidos
           </Link>
+          {puedeDespachar(p) && <Boton onClick={() => setDespachando(true)}>Despachar</Boton>}
           {puedeCancelar(p) && (
             <Boton variante="peligro" onClick={abrirDialogo}>
               Cancelar pedido
@@ -215,6 +258,56 @@ export default function PedidoDetallePage() {
         </dl>
       </section>
 
+      {p.despacho && (
+        <section className="seccion" aria-labelledby="titulo-despacho">
+          <div className="seccion__titulo">
+            <h3 id="titulo-despacho">Despacho</h3>
+          </div>
+          <div className="ficha-producto">
+            <dl className="ficha-producto__datos">
+              <div>
+                <dt>Ruta</dt>
+                <dd>{p.despacho.ruta_nombre}</dd>
+              </div>
+              <div>
+                <dt>Repartidor</dt>
+                <dd>{p.despacho.repartidor_nombre}</dd>
+              </div>
+              <div>
+                <dt>Fecha de entrega</dt>
+                <dd>{formatearDia(p.despacho.fecha_entrega)}</dd>
+              </div>
+              <div>
+                <dt>Despachado el</dt>
+                <dd>{formatearFechaHoraLocal(p.despacho.despachado_en)}</dd>
+              </div>
+              {p.despacho.entregado_en && (
+                <div>
+                  <dt>Entregado el</dt>
+                  <dd>{formatearFechaHoraLocal(p.despacho.entregado_en)}</dd>
+                </div>
+              )}
+              {p.despacho.nota_numero && (
+                <div>
+                  <dt>Nota de entrega</dt>
+                  <dd>{p.despacho.nota_numero}</dd>
+                </div>
+              )}
+            </dl>
+            <div className="ficha-despacho__acciones">
+              <Link to={`/rutas/asignaciones/${p.despacho.asignacion_id}`} className="boton boton--secundario">
+                Ver hoja de ruta
+              </Link>
+              {(p.estado === 'despachado' || p.estado === 'entregado') && (
+                <Boton variante="secundario" onClick={bajarNota} cargando={descargando} textoCargando="Descargando…">
+                  Nota de entrega (PDF)
+                </Boton>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       <section className="seccion" aria-labelledby="titulo-lineas">
         <div className="seccion__titulo">
           <h3 id="titulo-lineas">Productos</h3>
@@ -229,13 +322,25 @@ export default function PedidoDetallePage() {
           <h3 id="titulo-historial">Historial de estados</h3>
         </div>
         <HistorialEstados historial={p.historial} />
-        <p className="pedido-ficha__nota">El despacho y la entrega se gestionarán en el módulo Despachos y rutas.</p>
       </section>
 
       {aviso && (
         <Alerta tipo={aviso.tipo} className="aviso-flotante">
           {aviso.texto}
         </Alerta>
+      )}
+
+      {despachando && (
+        <DialogoDespacho
+          pedido={p}
+          onDespachado={despachado}
+          onRecargar={despachoYaNoAplica}
+          onNoExiste={() => {
+            setDespachando(false);
+            setNoExiste(true);
+          }}
+          onCerrar={() => setDespachando(false)}
+        />
       )}
 
       {dialogo && (
