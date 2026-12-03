@@ -1,6 +1,6 @@
 # DistriGO – Panel web de administración (AdminWeb)
 
-Panel web del **administrador** de DistriGO. Módulo 1 (Autenticación y usuarios, RF-01 a RF-08): inicio de sesión, cierre de sesión, control de inactividad y gestión de usuarios (listar, filtrar, crear, editar, activar y desactivar). Módulo 2 (Productos e inventario, RF-09 a RF-19): productos, categorías, unidades, entradas, ajustes, lotes y caducidad, movimientos y alertas. Módulo 3 (Clientes, RF-20 a RF-24): tiendas, rutas de reparto, crédito y historial de compras.
+Panel web del **administrador** de DistriGO. Módulo 1 (Autenticación y usuarios, RF-01 a RF-08): inicio de sesión, cierre de sesión, control de inactividad y gestión de usuarios (listar, filtrar, crear, editar, activar y desactivar). Módulo 2 (Productos e inventario, RF-09 a RF-19): productos, categorías, unidades, entradas, ajustes, lotes y caducidad, movimientos y alertas. Módulo 3 (Clientes, RF-20 a RF-24): tiendas, rutas de reparto, crédito y historial de compras. Módulo 4 (Pedidos, RF-25 a RF-31): alta, lista, ficha y cancelación. Módulo 5 (Despachos y rutas, RF-32 a RF-38): días de visita, asignación de repartidores, despacho y nota de entrega en PDF.
 
 Stack: React 19 + Vite 8 (JavaScript) y react-router 7. Diseño propio con CSS y variables, sin frameworks de UI. Toda la lógica y los permisos viven en el backend; este panel solo consume su API REST.
 
@@ -46,6 +46,7 @@ El puerto **5173 es obligatorio** (`strictPort`): el backend solo admite CORS de
   - Las pruebas del Módulo 2 crean por la API sus propias unidades, categorías y productos (nombres con la marca `E2E`) y se borran al terminar la suite (`globalTeardown` ejecuta `node scripts/limpiar-datos-e2e.js` en el backend; si el script no existe, solo avisa); los lotes vencidos se simulan con `page.route` porque la API no admite registrar mercadería ya vencida. Se fija la zona horaria `America/Guayaquil` para que las fechas sean estables.
   - Las pruebas del Módulo 3 crean por la API rutas y tiendas con nombre `E2E ...`; el mismo `globalTeardown` las borra. El crédito excedido, el saldo pendiente, el historial paginado y los errores 503 se simulan con `page.route` porque hasta el Módulo 4 no existían pedidos ni pagos (en ese módulo el saldo era siempre 0 y el historial estaba vacío).
   - Las pruebas del Módulo 4 (`tests/e2e/pedidos.spec.js`, ayudas en `tests/e2e/datosPedidos.js`) crean por la API tiendas, productos y pedidos `E2E ...`; el mismo `globalTeardown` los borra. Los estados que la API no permite provocar (pedido despachado, 409 al cancelar, 503, listas largas) se simulan con `page.route`.
+  - Las pruebas del Módulo 5 (`tests/e2e/despachos.spec.js` y `rutas.spec.js`, ayudas en `tests/e2e/datosDespachos.js`) crean por la API rutas, asignaciones, tiendas, productos y pedidos `E2E ...`, y un segundo repartidor fijo, **"E2E Repartidor Dos"** (`e2e.repartidor.dos@prueba.local`), que se crea una sola vez y queda en la base (como los demás usuarios de prueba). Los 409, 403 y 503 que no se pueden provocar de forma estable se simulan con `page.route`.
   - Los usuarios creados por las pruebas (`e2e.<marca>@prueba.local`) quedan en la base de datos, desactivados al terminar.
   - Para correr un solo navegador: `npx playwright test --project=chrome` o `--project=msedge`; para un solo archivo, `npx playwright test --project=chrome tests/e2e/pedidos.spec.js`.
 - **Cómo correrlas:** `npm test` (vitest, unitarias) y `npm run test:e2e` o `npx playwright test --project=chrome` (E2E; no requieren tener levantados el backend :3000 ni el panel :5173).
@@ -65,12 +66,12 @@ Sección **Productos** de la barra lateral, con subnavegación: Productos · Mov
 
 ## Tiendas y rutas (Módulo 3)
 
-Sección **Tiendas** de la barra lateral, con subnavegación: Tiendas · Rutas (`/tiendas`, `/tiendas/rutas`). La sección "Rutas" de la barra sigue como "Próximamente" hasta el módulo de Despachos y rutas.
+Sección **Tiendas** de la barra lateral, con subnavegación: Tiendas · Rutas (`/tiendas`, `/tiendas/rutas`). La sección "Rutas" de la barra (`/rutas`) es la de Rutas del día (ver Módulo 5); el CRUD de rutas está en `/tiendas/rutas`.
 
 - **Tiendas:** lista con filtros en la URL (buscar por nombre, contacto, teléfono o ruta; ruta, incluida "Sin ruta"; estado), alta, edición y activar/desactivar. No hay botón Eliminar. La edición envía solo lo que cambió.
 - **Teléfono:** celular `09XXXXXXXX` o fijo `0[2-7]XXXXXXX` de Ecuador; acepta espacios, guiones y +593. Se guarda normalizado y se muestra como `099 123 4567` o `02 234 5678`.
 - **Crédito:** límite, saldo pendiente y crédito disponible en la lista y en la ficha (`0` = solo contado). Si el saldo supera el límite se muestra "Crédito excedido"; bajar el límite por debajo del saldo pide confirmación. El control del crédito en los pedidos (RB-02) lo hace el backend.
-- **Rutas:** altas, ediciones y estado. Una ruta con tiendas activas no se desactiva. El enlace de la columna Tiendas abre la lista filtrada por esa ruta. Los días de visita y los repartidores se asignan en un módulo posterior.
+- **Rutas:** altas, ediciones y estado. Una ruta con tiendas activas no se desactiva. El enlace de la columna Tiendas abre la lista filtrada por esa ruta. Los días de visita se editan aquí (Módulo 5); los repartidores se asignan en `/rutas`.
 - **Ficha de la tienda (`/tiendas/:id`):** datos, resumen de crédito e historial de compras paginado (20 por página, filtros Desde y Hasta) con enlace a cada pedido, y el botón "Nuevo pedido" (ver Módulo 4).
 
 ## Pedidos (Módulo 4)
@@ -114,6 +115,45 @@ Lista de comprobación para hacer a mano antes de cerrar el módulo:
 - [ ] **M26** La lista y la ficha cargan en menos de 3 s.
 - [ ] **M27** Consola del navegador sin errores ni avisos durante todo el flujo.
 
+## Rutas y despachos (Módulo 5)
+
+La sección **Rutas** de la barra lateral lleva a `/rutas`; el CRUD de rutas sigue en `/tiendas/rutas`. Solo administrador.
+
+- **Rutas del día (`/rutas`):** elige una fecha (hoy por defecto, en la URL como `?fecha=`) y lista las rutas activas con su repartidor asignado y el número de pedidos. Permite **asignar** un repartidor a una ruta para esa fecha, **cambiarlo** o **quitarlo**. Una ruta solo tiene una asignación por fecha (la duplicada muestra el mensaje del backend); un mismo repartidor puede llevar varias rutas el mismo día. Si la ruta tiene días de visita y la fecha no coincide, aparece un aviso naranja que **no bloquea**. Quitar una asignación con pedidos despachados responde 409 y se explica.
+- **Hoja de ruta (`/rutas/asignaciones/:id`):** datos de la asignación (ruta, repartidor, fecha) y los pedidos que lleva, con enlace a cada pedido.
+- **Días de visita (`/tiendas/rutas`):** al crear o editar una ruta se marcan los días de la semana (opcional). La tabla los muestra; la edición envía solo lo que cambió. Una ruta con asignaciones de hoy en adelante no se desactiva (409 `RUTA_CON_ASIGNACIONES`).
+- **Despacho (`/pedidos/:id`):** si el pedido está pendiente, "Despachar" abre un diálogo con ruta (la de la tienda por defecto), fecha (hoy), el repartidor asignado y el resumen de líneas. Sin repartidor para esa ruta y fecha, avisa y enlaza a `/rutas?fecha=`. Si tiene éxito: "Pedido despachado. Nota NE-xxxxxx generada."; con stock insuficiente muestra "Disponible: N" por línea y no cambia nada. El stock lo descuenta el backend.
+- **Nota de entrega:** "Nota de entrega (PDF)" en la ficha del pedido despachado descarga `NE-xxxxxx.pdf`. El historial de estados muestra la nota del despacho.
+- **Hora de Ecuador:** las fechas de negocio ('AAAA-MM-DD'), como la fecha de la asignación y "hoy" del selector y del diálogo, se calculan y muestran en `America/Guayaquil`, sin desfase por la zona del navegador.
+
+### Pruebas E2E del Módulo 5
+
+| # | Qué comprueba | Archivo |
+|---|---|---|
+| W97 | `/rutas` sin sesión lleva al login y vuelve | `despachos.spec.js` |
+| W98 | Ruta con días de visita: la tabla los muestra, se editan y se conservan | `rutas.spec.js` |
+| W99 | Asignar un repartidor; la duplicada muestra el mensaje | `despachos.spec.js` |
+| W100 | Aviso de día no coincidente sin bloquear | `despachos.spec.js` |
+| W101 | Despachar baja el stock exactamente, queda Despachado y el historial lo registra (CA-05, TP-05) | `despachos.spec.js` |
+| W102 | Sin repartidor asignado: mensaje y enlace; el backend responde 409 | `despachos.spec.js` |
+| W103 | STOCK_INSUFICIENTE al despachar: "Disponible: N" por línea | `despachos.spec.js` |
+| W104 | Descarga de la nota `NE-xxxxxx.pdf` (RF-38) y NOTA_NO_DISPONIBLE | `despachos.spec.js` |
+| W105 | Cambiar el repartidor y quitar con pedidos (409) o sin ellos | `despachos.spec.js` |
+| W106 | Ficha de la asignación con sus pedidos | `despachos.spec.js` |
+| W107 | Desactivar una ruta con asignación futura da 409 | `rutas.spec.js` |
+| W108 | Token de repartidor en `/asignaciones` da 403 (CA-02) | `despachos.spec.js` |
+| W109 | 503 en `/rutas`: Reintentar recupera | `despachos.spec.js` |
+| W110 | De un pedido inexistente a uno válido sin recargar | `despachos.spec.js` |
+
+### Pruebas manuales pendientes (Módulo 5)
+
+Para hacer a mano por el usuario:
+
+- [ ] **M28** Teclado en los diálogos de asignar y despachar: Tab, Shift+Tab, Enter y Esc; el foco queda dentro y vuelve al botón que lo abrió.
+- [ ] **M29** Chrome, Edge y Firefox: asignar un repartidor, despachar un pedido y descargar la nota.
+- [ ] **M30** Abrir el PDF descargado en el visor: tildes y eñes correctas y total igual al del pedido.
+- [ ] **M31** `/rutas`, la hoja de ruta y la ficha del pedido cargan en menos de 3 s.
+
 ## Estructura
 
 ```
@@ -122,7 +162,7 @@ src/
   components/    layout/ (barra lateral, cabecera), ui/ (botones, campos, modal...), sesion/, usuarios/, inventario/, clientes/
   context/       AuthContext (sesión, inactividad), AlertasInventarioContext (contador de alertas) y sus hooks
   hooks/         useAviso, useParametrosUrl
-  pages/         Login, Inicio, Usuarios, Productos, Ficha de producto, Movimientos, Alertas, Categorías y unidades, Tiendas, Ficha de tienda, Rutas, Pedidos, Nuevo pedido, Ficha de pedido, 404
+  pages/         Login, Inicio, Usuarios, Productos, Ficha de producto, Movimientos, Alertas, Categorías y unidades, Tiendas, Ficha de tienda, Rutas (CRUD), Rutas del día, Hoja de ruta, Pedidos, Nuevo pedido, Ficha de pedido, 404
   routes/        RutaProtegida, RutaPublica
   services/      api/ (cliente HTTP, auth, usuarios) y almacenSesion
   styles/        variables, base, layout, componentes, login, inventario, clientes
@@ -135,6 +175,6 @@ tests/           unit/ y e2e/
 - **Sesión:** el token JWT se guarda en `sessionStorage` (sobrevive a F5 y se borra al cerrar la pestaña). La contraseña nunca se guarda.
 - **Inactividad:** el backend cierra la sesión tras 30 minutos sin peticiones. El panel avisa 60 segundos antes; ratón y teclado no renuevan la sesión, solo "Seguir conectado".
 - **Pantalla mínima:** 768 px (tablet). Por debajo de 1024 px la barra lateral se abre con el botón "Menú".
-- **Secciones futuras:** Rutas, Cobros, Reportes y Agentes IA aparecen deshabilitadas ("Próximamente") hasta sus módulos.
+- **Secciones futuras:** Cobros, Reportes y Agentes IA aparecen deshabilitadas ("Próximamente") hasta sus módulos.
 - **Logo:** `src/assets/logo-distrigo.png` (320x320) y `public/favicon.png` (64x64) son reducciones del logo original de `Contexto/`.
 - **Instalación de dependencias:** `vitest@5.1.0` falla en `npm install` desde cero por un error de resolución de peers de npm 11; el `package-lock.json` incluido evita el problema (use `npm ci` o `npm install` con el lock presente).
