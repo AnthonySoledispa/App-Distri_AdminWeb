@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { crearAsignacion } from '../../services/api/asignaciones.js';
 import { useListasAsignacion } from '../../hooks/useListasAsignacion.js';
-import { avisoDiaVisita, hoyLocal } from '../../utils/despachos.js';
+import { avisoDiaVisita, hoyLocal, sumarDias } from '../../utils/despachos.js';
 import { clasificarError } from '../../utils/erroresFormulario.js';
 import Modal from '../ui/Modal.jsx';
 import Boton from '../ui/Boton.jsx';
@@ -20,20 +20,20 @@ const POR_CODIGO = {
   REPARTIDOR_NO_ENCONTRADO: 'repartidor_id',
 };
 
-function sumarDias(iso, n) {
-  const [a, m, d] = iso.split('-').map(Number);
-  return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
-}
-
 /** Modal "Asignar repartidor": ruta activa + repartidor activo + fecha (hoy a hoy+30). */
 export default function FormularioAsignacion({ fechaInicial, onGuardado, onCerrar }) {
   const hoy = hoyLocal();
   const { repartidores, rutas, cargando, error: errorListas } = useListasAsignacion({ conRutas: true });
-  const [valores, setValores] = useState({ ruta_id: '', repartidor_id: '', fecha: fechaInicial });
+  const [valores, setValores] = useState({ ruta_id: '', repartidor_id: '', fecha: fechaInicial < hoy ? hoy : fechaInicial });
   const [errores, setErrores] = useState({});
   const [errorGeneral, setErrorGeneral] = useState('');
   const [enviando, setEnviando] = useState(false);
   const formRef = useRef(null);
+
+  // Los campos aparecen cuando terminan de cargar las listas: entonces el primero recibe el foco.
+  useEffect(() => {
+    if (!cargando) formRef.current?.querySelector('[data-foco-inicial]')?.focus();
+  }, [cargando]);
 
   const cambia = (campo) => (e) => {
     setValores((v) => ({ ...v, [campo]: e.target.value }));

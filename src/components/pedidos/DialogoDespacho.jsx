@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { despacharPedido } from '../../services/api/pedidos.js';
 import { listarRutas } from '../../services/api/rutas.js';
 import { listarAsignaciones } from '../../services/api/asignaciones.js';
-import { hoyLocal } from '../../utils/despachos.js';
+import { hoyLocal, sumarDias } from '../../utils/despachos.js';
 import { formatearCantidad } from '../../utils/formato.js';
 import { mensajeError } from '../../utils/mensajesError.js';
 import Modal from '../ui/Modal.jsx';
@@ -12,11 +12,6 @@ import Alerta from '../ui/Alerta.jsx';
 import Cargando from '../ui/Cargando.jsx';
 import CampoSelect from '../ui/CampoSelect.jsx';
 import CampoTexto from '../ui/CampoTexto.jsx';
-
-function sumarDias(iso, n) {
-  const [a, m, d] = iso.split('-').map(Number);
-  return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
-}
 
 /**
  * Modal "Despachar pedido". Decisión: `ruta_id` solo se envía si la tienda no tiene ruta o si el usuario
@@ -37,6 +32,7 @@ export default function DialogoDespacho({ pedido, onDespachado, onRecargar, onNo
   const [errorGeneral, setErrorGeneral] = useState('');
   const [faltantes, setFaltantes] = useState([]);
   const [enviando, setEnviando] = useState(false);
+  const formRef = useRef(null);
   // Asignación de la ruta y fecha elegidas.
   const [consulta, setConsulta] = useState({ estado: 'inactiva', asignacion: null });
 
@@ -54,6 +50,15 @@ export default function DialogoDespacho({ pedido, onDespachado, onRecargar, onNo
       });
     return () => control.abort();
   }, []);
+
+  useEffect(() => {
+    if (!cargando) formRef.current?.querySelector('[data-foco-inicial]')?.focus();
+  }, [cargando]);
+
+  // Error de ruta: el foco va al campo cuando deja de estar deshabilitado (no lo está mientras se envía).
+  useEffect(() => {
+    if (errores.ruta_id && !enviando) document.getElementById('despacho-ruta')?.focus();
+  }, [errores.ruta_id, enviando]);
 
   const fechaValida = /^\d{4}-\d{2}-\d{2}$/.test(fecha) && fecha >= hoy && fecha <= maximo;
 
@@ -132,7 +137,7 @@ export default function DialogoDespacho({ pedido, onDespachado, onRecargar, onNo
 
   return (
     <Modal titulo={`Despachar pedido ${pedido.numero}`} onCerrar={onCerrar} bloqueado={enviando}>
-      <form onSubmit={enviar} noValidate>
+      <form ref={formRef} onSubmit={enviar} noValidate>
         <div className="modal__cuerpo">
           {errorListas && <Alerta tipo="error">{errorListas}</Alerta>}
           {errorGeneral && <Alerta tipo="error">{errorGeneral}</Alerta>}

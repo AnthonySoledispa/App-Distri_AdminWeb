@@ -76,3 +76,12 @@
   align-items: center;
   margin-top: var(--esp-3);
 }
+
+/* Atajo de fecha activo (Hoy / Mañana) */
+.filtros-dia__atajos .boton[aria-pressed='true'],
+.filtros-dia__atajos .boton[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--color-principal);
+  border-color: var(--color-principal);
+  color: #fff;
+  font-weight: 700;
+}

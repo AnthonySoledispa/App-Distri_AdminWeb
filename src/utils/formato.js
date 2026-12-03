@@ -1,9 +1,13 @@
+// El negocio opera en Ecuador: las fechas y horas se muestran en esta zona, sin importar la del navegador.
+export const ZONA_HORARIA = 'America/Guayaquil';
+
 const formateador = new Intl.DateTimeFormat('es-EC', {
+  timeZone: ZONA_HORARIA,
   dateStyle: 'medium',
   timeStyle: 'short',
 });
 
-/** Fecha y hora en formato es-EC; "Nunca" si no hay valor. */
+/** Fecha y hora en formato es-EC (zona de Ecuador); "Nunca" si no hay valor. */
 export function formatearFecha(valor, vacio = 'Nunca') {
   if (!valor) return vacio;
   const f = new Date(valor);
@@ -36,10 +40,17 @@ export function formatearDia(iso, vacio = '—') {
   return `${m[3]}/${m[2]}/${m[1]}`;
 }
 
-/** Fecha local del navegador como 'YYYY-MM-DD'. */
+const formateadorHoy = new Intl.DateTimeFormat('en-CA', {
+  timeZone: ZONA_HORARIA,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Fecha de hoy en Ecuador (no la del navegador) como 'YYYY-MM-DD'. */
 export function hoyLocalISO(ahora = new Date()) {
-  const dos = (n) => String(n).padStart(2, '0');
-  return `${ahora.getFullYear()}-${dos(ahora.getMonth() + 1)}-${dos(ahora.getDate())}`;
+  const p = Object.fromEntries(formateadorHoy.formatToParts(ahora).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
 }
 
 /** Teléfono ecuatoriano normalizado: '0991234567' -> '099 123 4567', '022345678' -> '02 234 5678'. Otro valor se devuelve igual. */

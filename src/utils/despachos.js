@@ -1,8 +1,8 @@
 // Utilidades de despachos y rutas. El panel se usa en Ecuador; el backend decide igualmente
 // qué fecha es "hoy" y qué asignación aplica, aquí solo se orienta al usuario.
-import { formatearDia } from './formato.js';
+import { formatearDia, hoyLocalISO, ZONA_HORARIA } from './formato.js';
 
-export const ZONA_HORARIA = 'America/Guayaquil';
+export { ZONA_HORARIA };
 
 // Los valores van sin tilde, igual que el backend.
 export const DIAS_SEMANA = [
@@ -59,23 +59,20 @@ export function puedeDespachar(pedido) {
   return pedido?.despachable === true;
 }
 
-const formateadorDia = new Intl.DateTimeFormat('en-CA', {
-  timeZone: ZONA_HORARIA,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
 /** Fecha de hoy en Ecuador como 'YYYY-MM-DD'. */
 export function hoyLocal(ahora = new Date()) {
-  const p = Object.fromEntries(formateadorDia.formatToParts(ahora).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}`;
+  return hoyLocalISO(ahora);
+}
+
+/** Suma `n` días a una fecha 'YYYY-MM-DD' sin pasar por la zona horaria local. */
+export function sumarDias(iso, n) {
+  const [a, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
 /** Fecha de mañana en Ecuador como 'YYYY-MM-DD'. */
 export function mananaLocal(ahora = new Date()) {
-  const [a, m, d] = hoyLocal(ahora).split('-').map(Number);
-  return new Date(Date.UTC(a, m - 1, d + 1)).toISOString().slice(0, 10);
+  return sumarDias(hoyLocal(ahora), 1);
 }
 
 const formateadorHora = new Intl.DateTimeFormat('en-GB', {

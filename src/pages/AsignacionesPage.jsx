@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { eliminarAsignacion, listarAsignaciones } from '../services/api/asignaciones.js';
 import { diaSemana, hoyLocal, mananaLocal } from '../utils/despachos.js';
 import { formatearDia } from '../utils/formato.js';
+import { enfocarEncabezado, focoPerdido } from '../utils/foco.js';
 import { mensajeError } from '../utils/mensajesError.js';
 import { useAviso } from '../hooks/useAviso.js';
 import { useParametrosUrl } from '../hooks/useParametrosUrl.js';
@@ -33,10 +34,19 @@ export default function AsignacionesPage() {
   const [quitando, setQuitando] = useState(null); // asignación
   const [enviando, setEnviando] = useState(false);
   const [errorQuitar, setErrorQuitar] = useState('');
+  const foco = useRef(false); // tras quitar una fila, si el foco se perdió va al encabezado
 
   useEffect(() => {
     document.title = 'Rutas del día | DistriGO';
   }, []);
+
+  // Tras quitar una fila (y recargar la lista) el botón que abrió el diálogo ya no existe: el foco va al encabezado.
+  useEffect(() => {
+    if (foco.current && !cargando) {
+      foco.current = false;
+      if (focoPerdido()) enfocarEncabezado();
+    }
+  }, [asignaciones, cargando]);
 
   const recargar = useCallback(() => setRecarga((n) => n + 1), []);
 
@@ -84,6 +94,7 @@ export default function AsignacionesPage() {
       await eliminarAsignacion(quitando.id);
       setQuitando(null);
       mostrarAviso('Asignación quitada.');
+      foco.current = true;
       recargar();
     } catch (e) {
       if (e.codigo === 'ASIGNACION_NO_ENCONTRADA' || e.estado === 404) alNoExistir(mensajeError(e));

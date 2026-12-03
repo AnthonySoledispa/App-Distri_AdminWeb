@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef } from 'react';
+import { enfocarEncabezado, focoPerdido } from '../../utils/foco.js';
 
 /**
  * Modal sobre <dialog> nativo. Se monta solo cuando está abierto (el padre lo renderiza
  * condicionalmente). Esc lo cierra salvo que `bloqueado` sea true, y el foco vuelve
- * al elemento que lo abrió. Dentro, un elemento con `data-foco-inicial` recibe el foco.
+ * al elemento que lo abrió (o, si ya no existe, al encabezado de la página). Dentro, un elemento con `data-foco-inicial` recibe el foco.
  */
 export default function Modal({ titulo, onCerrar, bloqueado = false, role = 'dialog', children }) {
   const ref = useRef(null);
@@ -22,7 +23,12 @@ export default function Modal({ titulo, onCerrar, bloqueado = false, role = 'dia
     }
     return () => {
       if (dialogo?.open) dialogo.close();
-      if (origen instanceof HTMLElement && document.contains(origen)) origen.focus();
+      if (origen instanceof HTMLElement && document.contains(origen)) {
+        origen.focus();
+      } else if (focoPerdido()) {
+        // El botón que abrió el diálogo ya no existe (p. ej. se despachó): el foco va al encabezado de la página.
+        enfocarEncabezado();
+      }
     };
   }, []);
 

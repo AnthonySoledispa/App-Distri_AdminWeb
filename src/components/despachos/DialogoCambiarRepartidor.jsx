@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cambiarRepartidor } from '../../services/api/asignaciones.js';
 import { useListasAsignacion } from '../../hooks/useListasAsignacion.js';
 import { hoyLocal } from '../../utils/despachos.js';
@@ -17,6 +17,13 @@ export default function DialogoCambiarRepartidor({ asignacion, onCambiado, onCer
   const [errorCampo, setErrorCampo] = useState('');
   const [errorGeneral, setErrorGeneral] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const formRef = useRef(null);
+
+  useEffect(() => {
+    if (!cargando) formRef.current?.querySelector('[data-foco-inicial]')?.focus();
+  }, [cargando]);
+
+  const enfocarCampo = () => setTimeout(() => formRef.current?.querySelector('[name="repartidor_id"]')?.focus(), 0);
 
   const opciones = repartidores.filter((u) => u.id !== asignacion.repartidor_id);
   const pasada = asignacion.fecha < hoyLocal();
@@ -27,6 +34,7 @@ export default function DialogoCambiarRepartidor({ asignacion, onCambiado, onCer
     setErrorGeneral('');
     if (!repartidorId) {
       setErrorCampo('Elija un repartidor.');
+      enfocarCampo();
       return;
     }
     setErrorCampo('');
@@ -40,6 +48,7 @@ export default function DialogoCambiarRepartidor({ asignacion, onCambiado, onCer
         onNoExiste(MENSAJES.ASIGNACION_NO_ENCONTRADA);
       } else if (err.codigo === 'VALIDACION' && err.errores?.some((x) => x.campo === 'repartidor_id')) {
         setErrorCampo(err.errores.find((x) => x.campo === 'repartidor_id').mensaje);
+        enfocarCampo();
       } else {
         setErrorGeneral(mensajeError(err));
       }
@@ -48,7 +57,7 @@ export default function DialogoCambiarRepartidor({ asignacion, onCambiado, onCer
 
   return (
     <Modal titulo="Cambiar repartidor" onCerrar={onCerrar} bloqueado={enviando}>
-      <form onSubmit={enviar} noValidate>
+      <form ref={formRef} onSubmit={enviar} noValidate>
         <div className="modal__cuerpo">
           {errorListas && <Alerta tipo="error">{errorListas}</Alerta>}
           {errorGeneral && <Alerta tipo="error">{errorGeneral}</Alerta>}

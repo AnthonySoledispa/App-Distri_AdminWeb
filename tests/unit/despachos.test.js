@@ -9,6 +9,7 @@ import {
   hoyLocal,
   mananaLocal,
   puedeDespachar,
+  sumarDias,
   textoDias,
 } from '../../src/utils/despachos.js';
 
@@ -74,6 +75,13 @@ describe('U28 utilidades de despachos', () => {
     vi.setSystemTime(new Date('2026-12-03T03:30:00Z')); // 22:30 del 2 de diciembre en Ecuador
     expect(hoyLocal()).toBe('2026-12-02');
     expect(mananaLocal()).toBe('2026-12-03');
+  });
+
+  it('sumarDias suma días calendario sin desfase por zona horaria', () => {
+    expect(sumarDias('2026-12-03', 30)).toBe('2027-01-02');
+    expect(sumarDias('2026-02-28', 1)).toBe('2026-03-01');
+    expect(sumarDias('2026-03-01', -1)).toBe('2026-02-28');
+    expect(sumarDias('2026-12-03', 0)).toBe('2026-12-03');
   });
 
   it('mananaLocal cruza fin de mes y de año', () => {

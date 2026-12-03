@@ -119,7 +119,7 @@ export default function AsignacionDetallePage() {
             <dd>{textoDias(a.dias_visita)}</dd>
           </div>
           <div>
-            <dt>Repartidor</dt>
+            <dt>Repartidor asignado</dt>
             <dd>
               {a.repartidor_nombre}{' '}
               {a.repartidor_estado !== 'activo' && <Insignia variante="inactivo">Inactivo</Insignia>}
@@ -177,7 +177,11 @@ export default function AsignacionDetallePage() {
                       </td>
                       <td>{TIPOS_PAGO[p.tipo_pago] ?? p.tipo_pago}</td>
                       <td className="tabla__num">{formatearMoneda(p.total)}</td>
-                      <td>{p.entregado_en ? `Entregado ${formatearFechaHoraLocal(p.entregado_en)}` : '—'}</td>
+                      <td>
+                        {p.entregado_en
+                          ? `Entregado por ${p.entregado_por_nombre || 'repartidor no registrado'}, ${formatearFechaHoraLocal(p.entregado_en)}`
+                          : '—'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

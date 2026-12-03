@@ -271,7 +271,7 @@ export default function PedidoDetallePage() {
                 <dd>{p.despacho.ruta_nombre}</dd>
               </div>
               <div>
-                <dt>Repartidor</dt>
+                <dt>{p.estado === 'entregado' ? 'Entregado por' : 'Repartidor'}</dt>
                 <dd>{p.despacho.repartidor_nombre}</dd>
               </div>
               <div>
