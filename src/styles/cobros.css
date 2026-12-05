@@ -1,0 +1,38 @@
+/* Módulo 6: cobros. Solo colores de variables.css. */
+.resumen-cobros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-6);
+}
+.resumen-cobros__tarjeta {
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-left: 4px solid var(--color-principal);
+  border-radius: var(--radio);
+  padding: var(--esp-4) var(--esp-5);
+  box-shadow: var(--sombra);
+  margin: 0;
+}
+.resumen-cobros__tarjeta--exigible {
+  border-left-color: var(--color-alerta);
+}
+.resumen-cobros__tarjeta--tiendas {
+  border-left-color: var(--color-secundario);
+}
+.resumen-cobros__tarjeta dt {
+  color: var(--color-texto-suave);
+  font-size: 0.875rem;
+}
+.resumen-cobros__tarjeta dd {
+  margin: var(--esp-1) 0 0;
+  font-family: var(--fuente-titulo);
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--color-principal);
+  overflow-wrap: anywhere;
+}
+.cobros__saldo {
+  font-weight: 700;
+  color: var(--color-principal);
+}
