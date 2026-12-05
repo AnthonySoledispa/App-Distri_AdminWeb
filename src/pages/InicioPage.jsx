@@ -10,7 +10,6 @@ const MODULOS = [
   { nombre: 'Despachos y rutas', detalle: 'Asignación de rutas a repartidores.', ruta: '/rutas', accion: 'Organizar rutas' },
   { nombre: 'Ventas y cobros', detalle: 'Entregas, pagos y saldos pendientes.' },
   { nombre: 'Reportes', detalle: 'Ventas, inventario y cobranza.' },
-  { nombre: 'Agentes de IA', detalle: 'Sugerencias de reposición y cobro.' },
 ];
 
 export default function InicioPage() {

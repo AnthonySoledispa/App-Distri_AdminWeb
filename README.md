@@ -183,6 +183,6 @@ tests/           unit/ y e2e/
 - **Sesión:** el token JWT se guarda en `sessionStorage` (sobrevive a F5 y se borra al cerrar la pestaña). La contraseña nunca se guarda.
 - **Inactividad:** el backend cierra la sesión tras 30 minutos sin peticiones. El panel avisa 60 segundos antes; ratón y teclado no renuevan la sesión, solo "Seguir conectado".
 - **Pantalla mínima:** 768 px (tablet). Por debajo de 1024 px la barra lateral se abre con el botón "Menú".
-- **Secciones futuras:** Cobros, Reportes y Agentes IA aparecen deshabilitadas ("Próximamente") hasta sus módulos.
+- **Secciones futuras:** Cobros y Reportes aparecen deshabilitadas ("Próximamente") hasta sus módulos.
 - **Logo:** `src/assets/logo-distrigo.png` (320x320) y `public/favicon.png` (64x64) son reducciones del logo original de `Contexto/`.
 - **Instalación de dependencias:** `vitest@5.1.0` falla en `npm install` desde cero por un error de resolución de peers de npm 11; el `package-lock.json` incluido evita el problema (use `npm ci` o `npm install` con el lock presente).

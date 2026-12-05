@@ -143,12 +143,12 @@ test.describe('Sesión y navegación (RF-03, RF-05, RF-06)', () => {
     }
   });
 
-  test('W18: el menú tiene 6 enlaces y 3 secciones deshabilitadas', async ({ page, request }) => {
+  test('W18: el menú tiene 6 enlaces y 2 secciones deshabilitadas', async ({ page, request }) => {
     await entrarComoAdmin(page, request);
     const barra = page.getByRole('navigation', { name: 'Principal' });
     await expect(barra.locator('a')).toHaveCount(6);
-    await expect(barra.locator('[aria-disabled="true"]')).toHaveCount(3);
-    await expect(barra.getByText('Próximamente')).toHaveCount(3);
+    await expect(barra.locator('[aria-disabled="true"]')).toHaveCount(2);
+    await expect(barra.getByText('Próximamente')).toHaveCount(2);
     await expect(barra.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
 
     // En una subsección de productos, "Productos" sigue marcado como actual (el contador no altera los conteos).
