@@ -16,9 +16,9 @@ async function irARutas(page, request) {
 test.describe('Navegación del Módulo 3', () => {
   test.skip(!hayCredenciales, 'Faltan credenciales de prueba (E2E_* o .env del backend).');
 
-  test('W65: Inicio muestra "5 de 7 disponibles" y "Gestionar tiendas" lleva a /tiendas', async ({ page, request }) => {
+  test('W65: Inicio muestra "6 de 7 disponibles" y "Gestionar tiendas" lleva a /tiendas', async ({ page, request }) => {
     await entrarComoAdmin(page, request);
-    await expect(page.getByText('5 de 7 disponibles')).toBeVisible();
+    await expect(page.getByText('6 de 7 disponibles')).toBeVisible();
     await page.getByRole('link', { name: 'Gestionar tiendas' }).click();
     await expect(page).toHaveURL(/\/tiendas$/);
     await expect(page.getByRole('button', { name: 'Nueva tienda' })).toBeVisible();

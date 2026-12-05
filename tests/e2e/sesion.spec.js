@@ -143,18 +143,18 @@ test.describe('Sesión y navegación (RF-03, RF-05, RF-06)', () => {
     }
   });
 
-  test('W18: el menú tiene 6 enlaces y 2 secciones deshabilitadas', async ({ page, request }) => {
+  test('W18: el menú tiene 7 enlaces y 1 sección deshabilitada (Reportes)', async ({ page, request }) => {
     await entrarComoAdmin(page, request);
     const barra = page.getByRole('navigation', { name: 'Principal' });
-    await expect(barra.locator('a')).toHaveCount(6);
-    await expect(barra.locator('[aria-disabled="true"]')).toHaveCount(2);
-    await expect(barra.getByText('Próximamente')).toHaveCount(2);
+    await expect(barra.locator('a')).toHaveCount(7);
+    await expect(barra.locator('[aria-disabled="true"]')).toHaveCount(1);
+    await expect(barra.getByText('Próximamente')).toHaveCount(1);
     await expect(barra.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
 
     // En una subsección de productos, "Productos" sigue marcado como actual (el contador no altera los conteos).
     await page.goto('/productos/alertas');
     await expect(barra.getByRole('link', { name: /^Productos/ })).toHaveAttribute('aria-current', 'page');
-    await expect(barra.locator('a')).toHaveCount(6);
+    await expect(barra.locator('a')).toHaveCount(7);
   });
 
   test('menú Rutas lleva a /rutas y /tiendas/rutas sigue siendo el CRUD de rutas', async ({ page, request }) => {

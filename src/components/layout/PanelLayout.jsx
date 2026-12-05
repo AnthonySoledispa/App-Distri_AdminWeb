@@ -23,6 +23,9 @@ function tituloDe(ruta) {
   if (ruta.startsWith('/pedidos')) return 'Pedidos';
   if (/^\/rutas\/asignaciones\/[^/]+/.test(ruta)) return 'Asignación';
   if (ruta.startsWith('/rutas')) return 'Rutas del día';
+  if (ruta.startsWith('/cobros/pagos')) return 'Pagos';
+  if (/^\/cobros\/tiendas\/[^/]+/.test(ruta)) return 'Cuenta de la tienda';
+  if (ruta.startsWith('/cobros')) return 'Cuentas por cobrar';
   return 'Inicio';
 }
 
