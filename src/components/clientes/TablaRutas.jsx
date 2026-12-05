@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { textoDias } from '../../utils/despachos.js';
 import { etiquetaEstado } from '../../utils/validacionesUsuario.js';
 import Insignia from '../ui/Insignia.jsx';
 import Boton from '../ui/Boton.jsx';
@@ -13,6 +14,7 @@ export default function TablaRutas({ rutas, ocupado, vacioTexto, onEditar, onCam
           <tr>
             <th scope="col">Nombre</th>
             <th scope="col">Descripción</th>
+            <th scope="col">Días de visita</th>
             <th scope="col">Tiendas</th>
             <th scope="col">Estado</th>
             <th scope="col">Acciones</th>
@@ -27,6 +29,7 @@ export default function TablaRutas({ rutas, ocupado, vacioTexto, onEditar, onCam
                   <strong>{r.nombre}</strong>
                 </td>
                 <td className="tabla__observacion">{r.descripcion || '—'}</td>
+                <td>{textoDias(r.dias_visita)}</td>
                 <td>
                   <Link
                     to={`/tiendas?ruta_id=${r.id}`}

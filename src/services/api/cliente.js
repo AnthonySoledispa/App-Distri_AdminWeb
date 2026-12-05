@@ -35,7 +35,24 @@ function registrarActividad() {
   actualizarSesion({ ultimaActividad: Date.now() });
 }
 
-export async function solicitar(metodo, ruta, { cuerpo, query, autenticado = true, signal } = {}) {
+function nombreDeContentDisposition(cabecera, defecto) {
+  const texto = String(cabecera ?? '');
+  const ext = /filename\*\s*=\s*(?:UTF-8'[^']*')?([^;]+)/i.exec(texto);
+  if (ext) {
+    try {
+      return decodeURIComponent(ext[1].trim().replace(/^"|"$/g, ''));
+    } catch {
+      /* se intenta con filename= */
+    }
+  }
+  const m = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(texto);
+  const nombre = (m?.[1] ?? m?.[2] ?? '').trim();
+  return nombre || defecto;
+}
+
+// Núcleo común de `api` y `descargar`: token, tiempo máximo, errores y actividad.
+// Con `descarga`, una respuesta 2xx se devuelve como { blob, nombre } en vez de leer JSON.
+async function ejecutar(metodo, ruta, { cuerpo, query, autenticado = true, signal, descarga = false, nombreDefecto = 'descarga' } = {}) {
   const controlador = new AbortController();
   let agotado = false;
   const temporizador = setTimeout(() => {
@@ -47,7 +64,7 @@ export async function solicitar(metodo, ruta, { cuerpo, query, autenticado = tru
     else signal.addEventListener('abort', () => controlador.abort(), { once: true });
   }
 
-  const cabeceras = { Accept: 'application/json' };
+  const cabeceras = { Accept: descarga ? 'application/pdf, application/json' : 'application/json' };
   if (cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json';
   const token = autenticado ? obtenerToken() : null;
   if (token) cabeceras.Authorization = `Bearer ${token}`;
@@ -61,6 +78,11 @@ export async function solicitar(metodo, ruta, { cuerpo, query, autenticado = tru
       body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
       signal: controlador.signal,
     });
+    if (descarga && respuesta.status >= 200 && respuesta.status < 300) {
+      const blob = await respuesta.blob();
+      if (autenticado) registrarActividad();
+      return { blob, nombre: nombreDeContentDisposition(respuesta.headers?.get?.('Content-Disposition'), nombreDefecto) };
+    }
     try {
       json = await respuesta.json();
     } catch (e) {
@@ -106,6 +128,11 @@ export async function solicitar(metodo, ruta, { cuerpo, query, autenticado = tru
   }
   throw error;
 }
+
+export const solicitar = (metodo, ruta, opciones) => ejecutar(metodo, ruta, opciones);
+
+/** GET autenticado de un archivo: devuelve { blob, nombre }; los errores JSON salen como ApiError. */
+export const descargar = (ruta, opciones) => ejecutar('GET', ruta, { ...opciones, descarga: true });
 
 export const api = {
   get: (ruta, opciones) => solicitar('GET', ruta, opciones),

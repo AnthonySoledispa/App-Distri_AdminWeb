@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { entrarComoAdmin, hayCredenciales, iniciarSesionUI } from './credenciales.js';
+import { API, asegurarRepartidor, conAuth, entrarComoAdmin, hayCredenciales, hayRepartidor, iniciarSesionUI, repartidor } from './credenciales.js';
+import { hoyLocal } from '../../src/utils/despachos.js';
 import { crearClienteApi, crearRutaApi, estadoClienteApi, marca, tokenAdmin } from './datosClientes.js';
 
 test.describe.configure({ mode: 'serial' });
@@ -15,9 +16,9 @@ async function irARutas(page, request) {
 test.describe('Navegación del Módulo 3', () => {
   test.skip(!hayCredenciales, 'Faltan credenciales de prueba (E2E_* o .env del backend).');
 
-  test('W65: Inicio muestra "4 de 8 disponibles" y "Gestionar tiendas" lleva a /tiendas', async ({ page, request }) => {
+  test('W65: Inicio muestra "5 de 8 disponibles" y "Gestionar tiendas" lleva a /tiendas', async ({ page, request }) => {
     await entrarComoAdmin(page, request);
-    await expect(page.getByText('4 de 8 disponibles')).toBeVisible();
+    await expect(page.getByText('5 de 8 disponibles')).toBeVisible();
     await page.getByRole('link', { name: 'Gestionar tiendas' }).click();
     await expect(page).toHaveURL(/\/tiendas$/);
     await expect(page.getByRole('button', { name: 'Nueva tienda' })).toBeVisible();
@@ -139,5 +140,71 @@ test.describe('Rutas (RF-20)', () => {
     await expect(page).toHaveURL(new RegExp(`/tiendas\\?ruta_id=${enUso.id}$`));
     await expect(page.getByLabel('Ruta', { exact: true })).toHaveValue(String(enUso.id));
     await expect(fila(page, tienda.nombre)).toBeVisible();
+  });
+
+  test('W98: ruta con días de visita; la tabla los muestra, se editan y se conservan al cambiar el nombre', async ({ page, request }) => {
+    await irARutas(page, request);
+    const nombre = `E2E Ruta ${marca()}`;
+
+    await page.getByRole('button', { name: 'Nueva ruta' }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Nueva ruta' });
+    const grupo = dialogo.getByRole('group', { name: 'Días de visita' });
+    await expect(grupo.getByRole('checkbox')).toHaveCount(7);
+    await expect(grupo).toContainText('Opcional: los días en que se visita esta ruta.');
+    await dialogo.getByLabel('Nombre').fill(nombre);
+    await grupo.getByRole('checkbox', { name: 'Jueves' }).check();
+    await grupo.getByRole('checkbox', { name: 'Lunes' }).check();
+    const creacion = page.waitForRequest((r) => r.method() === 'POST' && /\/rutas$/.test(r.url()));
+    await dialogo.getByRole('button', { name: 'Crear ruta' }).click();
+    expect((await creacion).postDataJSON()).toEqual({ nombre, dias_visita: ['lunes', 'jueves'] });
+    await expect(page.getByText('Ruta creada')).toBeVisible();
+    await expect(fila(page, nombre)).toContainText('Lunes, Jueves');
+
+    // Editar solo el nombre: los días se conservan (el PUT no los envía).
+    const nuevo = `${nombre} B`;
+    await fila(page, nombre).getByRole('button', { name: `Editar la ruta ${nombre}` }).click();
+    const edicion = page.getByRole('dialog', { name: 'Editar ruta' });
+    await expect(edicion.getByRole('checkbox', { name: 'Lunes' })).toBeChecked();
+    await expect(edicion.getByRole('checkbox', { name: 'Jueves' })).toBeChecked();
+    await expect(edicion.getByRole('checkbox', { name: 'Martes' })).not.toBeChecked();
+    await edicion.getByLabel('Nombre').fill(nuevo);
+    const soloNombre = page.waitForRequest((r) => r.method() === 'PUT' && /\/rutas\/\d+$/.test(r.url()));
+    await edicion.getByRole('button', { name: 'Guardar cambios' }).click();
+    expect((await soloNombre).postDataJSON()).toEqual({ nombre: nuevo });
+    await expect(page.getByText('Ruta actualizada')).toBeVisible();
+    await expect(fila(page, nuevo)).toContainText('Lunes, Jueves');
+
+    // Quitar todos los días: viaja [] y la tabla muestra "Sin día".
+    await fila(page, nuevo).getByRole('button', { name: `Editar la ruta ${nuevo}` }).click();
+    const quitar = page.getByRole('dialog', { name: 'Editar ruta' });
+    await quitar.getByRole('checkbox', { name: 'Lunes' }).uncheck();
+    await quitar.getByRole('checkbox', { name: 'Jueves' }).uncheck();
+    const vacio = page.waitForRequest((r) => r.method() === 'PUT' && /\/rutas\/\d+$/.test(r.url()));
+    await quitar.getByRole('button', { name: 'Guardar cambios' }).click();
+    expect((await vacio).postDataJSON()).toEqual({ dias_visita: [] });
+    await expect(page.getByText('Ruta actualizada')).toBeVisible();
+    await expect(fila(page, nuevo)).toContainText('Sin día');
+  });
+
+  test('W107: desactivar una ruta con asignación de hoy en adelante muestra RUTA_CON_ASIGNACIONES y sigue activa', async ({ page, request }) => {
+    test.skip(!hayRepartidor, 'Falta el repartidor de prueba.');
+    await asegurarRepartidor(request);
+    const token = await tokenAdmin(request);
+    const ruta = await crearRutaApi(request, token);
+    const lista = await (await request.get(`${API}/usuarios`, conAuth(token))).json();
+    const rep = lista.data.find((u) => u.correo === repartidor.correo.toLowerCase());
+    const asig = await request.post(`${API}/asignaciones`, {
+      ...conAuth(token),
+      data: { ruta_id: ruta.id, repartidor_id: rep.id, fecha: hoyLocal() },
+    });
+    expect(asig.status()).toBe(201);
+
+    await irARutas(page, request);
+    await fila(page, ruta.nombre).getByRole('button', { name: `Desactivar la ruta ${ruta.nombre}` }).click();
+    const confirmar = page.getByRole('dialog', { name: 'Desactivar ruta' });
+    await confirmar.getByRole('button', { name: 'Desactivar' }).click();
+    await expect(confirmar.getByRole('alert')).toContainText('la ruta tiene repartidores asignados desde hoy en adelante');
+    await confirmar.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(fila(page, ruta.nombre)).toContainText('Activo');
   });
 });

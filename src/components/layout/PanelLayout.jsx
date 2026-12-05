@@ -21,6 +21,8 @@ function tituloDe(ruta) {
   if (ruta.startsWith('/pedidos/nuevo')) return 'Nuevo pedido';
   if (/^\/pedidos\/[^/]+/.test(ruta)) return 'Pedido';
   if (ruta.startsWith('/pedidos')) return 'Pedidos';
+  if (/^\/rutas\/asignaciones\/[^/]+/.test(ruta)) return 'Asignación';
+  if (ruta.startsWith('/rutas')) return 'Rutas del día';
   return 'Inicio';
 }
 

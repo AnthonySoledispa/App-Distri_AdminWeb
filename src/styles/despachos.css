@@ -1,0 +1,87 @@
+/* Módulo 5: despachos y rutas del día. Solo variables existentes. */
+
+.filtros-dia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--esp-3);
+  margin-bottom: var(--esp-4);
+}
+/* Sin el margen inferior del campo, "Hoy" y "Mañana" quedan a la altura de la caja de fecha (align-items: flex-end). */
+.filtros-dia .campo {
+  min-width: 170px;
+  margin-bottom: 0;
+}
+.filtros-dia__atajos {
+  display: flex;
+  gap: var(--esp-2);
+}
+/* Misma altura que la caja de fecha (.entrada mide 46px; .boton 42px). */
+.filtros-dia__atajos .boton {
+  min-height: 46px;
+}
+
+.asignacion-aviso-dia {
+  margin-top: var(--esp-1);
+}
+
+.asignacion-nota {
+  color: var(--color-texto-suave);
+  font-size: 0.9375rem;
+}
+
+.tabla__sub {
+  display: block;
+  color: var(--color-texto-suave);
+  font-size: 0.875rem;
+}
+
+.hoja-ruta__aviso {
+  margin-bottom: var(--esp-4);
+}
+
+/* Despacho desde la ficha del pedido */
+.despacho-repartidor {
+  margin-top: var(--esp-3);
+}
+.despacho-faltantes {
+  margin: 0 0 var(--esp-3);
+  padding-left: var(--esp-4);
+  color: var(--color-error);
+}
+.despacho-resumen__titulo {
+  margin: var(--esp-4) 0 var(--esp-2);
+  font-size: 1rem;
+}
+.despacho-resumen {
+  list-style: none;
+  margin: 0 0 var(--esp-2);
+  padding: 0;
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+}
+.despacho-resumen li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  padding: var(--esp-2) var(--esp-3);
+}
+.despacho-resumen li + li {
+  border-top: 1px solid var(--color-borde);
+}
+.ficha-despacho__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  align-items: center;
+  margin-top: var(--esp-3);
+}
+
+/* Atajo de fecha activo (Hoy / Mañana) */
+.filtros-dia__atajos .boton[aria-pressed='true'],
+.filtros-dia__atajos .boton[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--color-principal);
+  border-color: var(--color-principal);
+  color: #fff;
+  font-weight: 700;
+}

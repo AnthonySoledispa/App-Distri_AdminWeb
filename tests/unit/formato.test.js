@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatearCantidad, formatearDia, formatearMoneda, formatearTelefono, hoyLocalISO } from '../../src/utils/formato.js';
+import { formatearCantidad, formatearDia, formatearFecha, formatearMoneda, formatearTelefono, hoyLocalISO } from '../../src/utils/formato.js';
 
 describe('U14 formato', () => {
   it('moneda USD en es-EC', () => {
@@ -23,10 +23,17 @@ describe('U14 formato', () => {
     expect(formatearDia('basura')).toBe('—');
   });
 
-  it('hoyLocalISO usa la fecha local con formato AAAA-MM-DD', () => {
+  it('hoyLocalISO calcula el día en Ecuador (UTC-5), no en la zona del navegador', () => {
     expect(hoyLocalISO()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(hoyLocalISO(new Date(2026, 10, 5, 23, 59))).toBe('2026-11-05');
-    expect(hoyLocalISO(new Date(2026, 0, 1, 0, 0))).toBe('2026-01-01');
+    expect(hoyLocalISO(new Date('2026-11-06T04:59:00Z'))).toBe('2026-11-05'); // 23:59 en Ecuador
+    expect(hoyLocalISO(new Date('2026-11-06T05:00:00Z'))).toBe('2026-11-06'); // 00:00 en Ecuador
+    expect(hoyLocalISO(new Date('2026-01-01T03:00:00Z'))).toBe('2025-12-31');
+  });
+
+  it('formatearFecha muestra la hora de Ecuador', () => {
+    expect(formatearFecha('2026-12-03T03:05:00Z')).toMatch(/2 dic 2026.*10:05/);
+    expect(formatearFecha(null)).toBe('Nunca');
+    expect(formatearFecha('x', '—')).toBe('—');
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CODIGOS_CLIENTES, CODIGOS_INVENTARIO, CODIGOS_PEDIDOS, MENSAJES, mensajeError, mensajeLogin, mensajeSesionInvalida } from '../../src/utils/mensajesError.js';
+import { erroresDeLineas } from '../../src/utils/pedidos.js';
+import { CODIGOS_CLIENTES, CODIGOS_DESPACHOS, CODIGOS_INVENTARIO, CODIGOS_PEDIDOS, MENSAJES, mensajeError, mensajeLogin, mensajeSesionInvalida } from '../../src/utils/mensajesError.js';
 
 describe('mensajes de login (U08)', () => {
   it('cada código tiene su texto', () => {
@@ -131,5 +132,38 @@ describe('U15 mensajes del Módulo 4', () => {
     expect(mensajeError({ estado: 409, codigo: 'PRODUCTO_INACTIVO', mensaje: 'El producto esta inactivo: x' })).toBe(
       MENSAJES.PRODUCTO_INACTIVO,
     );
+  });
+});
+
+describe('U29 mensajes del Módulo 5', () => {
+  it('cada código de despachos tiene texto en español', () => {
+    expect(CODIGOS_DESPACHOS.length).toBe(11);
+    for (const codigo of CODIGOS_DESPACHOS) {
+      const texto = mensajeError({ estado: 409, codigo });
+      expect(texto, codigo).toBe(MENSAJES[codigo]);
+      expect(texto, codigo).not.toBe(MENSAJES.GENERICO);
+    }
+    expect(mensajeError({ estado: 409, codigo: 'RUTA_SIN_REPARTIDOR' })).toBe('Esta ruta no tiene repartidor asignado para esa fecha.');
+    expect(mensajeError({ estado: 409, codigo: 'PEDIDO_NO_DESPACHABLE' })).toBe('Solo un pedido pendiente puede despacharse.');
+    expect(mensajeError({ estado: 409, codigo: 'NOTA_NO_DISPONIBLE' })).toBe(
+      'La nota de entrega solo existe para pedidos despachados o entregados.',
+    );
+    expect(mensajeError({ estado: 409, codigo: 'ASIGNACION_DUPLICADA' })).toBe('Esa ruta ya tiene un repartidor asignado en esa fecha.');
+    expect(mensajeError({ estado: 409, codigo: 'ASIGNACION_PASADA' })).toContain('día pasado');
+  });
+
+  it('CLIENTE_INACTIVO sigue con su texto', () => {
+    expect(mensajeError({ estado: 409, codigo: 'CLIENTE_INACTIVO' })).toBe('La tienda está inactiva.');
+  });
+
+  it('STOCK_INSUFICIENTE del despacho muestra el disponible con la unidad', () => {
+    const e = {
+      estado: 409,
+      codigo: 'STOCK_INSUFICIENTE',
+      mensaje: 'Stock insuficiente. Disponible: 2.5 kg.',
+      detalles: { producto_id: 7, disponible: 2.5, lineas: [{ producto_id: 7, disponible: 2.5, unidad_abreviatura: 'kg' }] },
+    };
+    expect(mensajeError(e)).toBe('Stock insuficiente. Disponible: 2,5 kg.');
+    expect(erroresDeLineas(e, [{ producto_id: 3 }, { producto_id: 7 }])).toEqual({ 'lineas[1].cantidad': 'Disponible: 2,5 kg.' });
   });
 });

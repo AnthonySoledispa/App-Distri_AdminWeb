@@ -94,9 +94,7 @@ test.describe('Lista de pedidos (RF-31)', () => {
     await expect(page).not.toHaveURL(/pagina=/);
     await page.getByLabel('Tienda').selectOption({ label: 'E2E Tienda Cerrada (inactiva)' });
     await expect(page).toHaveURL(/cliente_id=502/);
-    // useParametrosUrl calcula cada cambio sobre los parámetros del último render: si llegan dos cambios
-    // antes de que React renderice el primero, el segundo pisa al primero y se pierde un filtro. Por eso
-    // cada cambio espera a que la consulta lo refleje antes de hacer el siguiente.
+    // Cada cambio espera a que la consulta lo refleje antes del siguiente (el doble cambio simultáneo se prueba en W92c).
     const consultaCon = (extra) => () => peticiones.some((q) => Object.entries(extra).every(([k, v]) => q[k] === v));
     await page.getByLabel('Tipo de pago').selectOption('credito');
     await expect(page).toHaveURL(/tipo_pago=credito/);
@@ -123,14 +121,37 @@ test.describe('Lista de pedidos (RF-31)', () => {
     const antes = peticiones.length;
     await page.getByLabel('Desde').fill('2026-12-15');
     await expect(page.getByText('La fecha "Desde" no puede ser posterior a "Hasta".')).toBeVisible();
-    await page.waitForTimeout(400);
-    expect(peticiones.length).toBe(antes);
+    // Sin esperas arbitrarias: una petición centinela pasa por el mismo manejador; si antes no hubo otras, no se consultó.
+    await expect(page.getByText('Corrija el rango de fechas para ver los pedidos.')).toBeVisible();
+    await page.evaluate((url) => fetch(url, { mode: 'no-cors' }).catch(() => null), `${API}/pedidos?centinela=1`);
+    expect(peticiones.slice(antes).map((q) => q.centinela)).toEqual(['1']);
 
     // Limpiar quita todo de la URL.
     await page.getByRole('button', { name: 'Limpiar filtros' }).click();
     await expect(page).toHaveURL(/\/pedidos$/);
-    await expect.poll(() => peticiones.at(-1).estado ?? '').toBe('');
-    expect(Object.keys(peticiones.at(-1)).sort()).toEqual(['limite', 'pagina']);
+    const reales = () => peticiones.filter((q) => !q.centinela);
+    await expect.poll(() => reales().at(-1).estado ?? '').toBe('');
+    expect(Object.keys(reales().at(-1)).sort()).toEqual(['limite', 'pagina']);
+  });
+
+  test('W92c: dos filtros cambiados antes del render no se pisan en la URL ni en la consulta', async ({ page, request }) => {
+    const peticiones = [];
+    await simularLista(page, { total: 45, peticiones });
+    await entrarComoAdmin(page, request, '/pedidos');
+    await expect(page.getByText('45 pedidos')).toBeVisible();
+    // Dos cambios en la misma tarea, antes de que React renderice el primero.
+    await page.evaluate(() => {
+      const poner = (nombre, valor) => {
+        const el = document.querySelector(`select[name="${nombre}"]`);
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, valor);
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      poner('estado', 'pendiente');
+      poner('tipo_pago', 'credito');
+    });
+    await expect(page).toHaveURL(/estado=pendiente/);
+    await expect(page).toHaveURL(/tipo_pago=credito/);
+    await expect.poll(() => peticiones.some((q) => q.estado === 'pendiente' && q.tipo_pago === 'credito')).toBe(true);
   });
 
   test('W92b: los filtros de la URL se aplican al cargar y los vacíos son claros', async ({ page, request }) => {
@@ -463,7 +484,7 @@ test.describe('Ficha del pedido y cancelación', () => {
     await expect(page.getByText('Pendiente').first()).toBeVisible();
     await expect(page.getByRole('link', { name: tienda.nombre })).toHaveAttribute('href', `/tiendas/${tienda.id}`);
     await expect(page.getByTestId('total-ficha')).toContainText(dinero('20,00'));
-    await expect(page.getByText('El despacho y la entrega se gestionarán en el módulo Despachos y rutas.')).toBeVisible();
+    await expect(page.getByText(/se gestionarán en el módulo/)).toHaveCount(0);
     const historial = page.getByRole('list', { name: 'Historial de estados' });
     await expect(historial.getByRole('listitem')).toHaveCount(1);
     await expect(historial.getByRole('listitem')).toContainText('Creado (Pendiente)');

@@ -17,6 +17,8 @@ import RutasPage from './pages/RutasPage.jsx';
 import PedidosPage from './pages/PedidosPage.jsx';
 import NuevoPedidoPage from './pages/NuevoPedidoPage.jsx';
 import PedidoDetallePage from './pages/PedidoDetallePage.jsx';
+import AsignacionesPage from './pages/AsignacionesPage.jsx';
+import AsignacionDetallePage from './pages/AsignacionDetallePage.jsx';
 import NoEncontradoPage from './pages/NoEncontradoPage.jsx';
 
 export default function App() {
@@ -42,6 +44,8 @@ export default function App() {
               <Route path="pedidos" element={<PedidosPage />} />
               <Route path="pedidos/nuevo" element={<NuevoPedidoPage />} />
               <Route path="pedidos/:id" element={<PedidoDetallePage />} />
+              <Route path="rutas" element={<AsignacionesPage />} />
+              <Route path="rutas/asignaciones/:id" element={<AsignacionDetallePage />} />
             </Route>
           </Route>
           <Route path="*" element={<NoEncontradoPage />} />
