@@ -6,7 +6,7 @@ import CampoCasilla from '../ui/CampoCasilla.jsx';
 import Boton from '../ui/Boton.jsx';
 
 const RETARDO_MS = 300;
-export const ORDENES_CUENTAS = [
+const ORDENES_CUENTAS = [
   { valor: '', etiqueta: 'Mayor saldo' },
   { valor: 'antiguedad', etiqueta: 'Más antigua' },
   { valor: 'nombre', etiqueta: 'Nombre' },

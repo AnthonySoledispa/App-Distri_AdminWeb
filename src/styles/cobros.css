@@ -36,3 +36,43 @@
   font-weight: 700;
   color: var(--color-principal);
 }
+.cobros__nota {
+  font-style: italic;
+}
+.cobros__tachado {
+  text-decoration: line-through;
+}
+.cobros__fila-anulada td {
+  color: var(--color-texto-suave);
+}
+.insignia--pago-valido {
+  background: var(--color-exito-fondo);
+  color: var(--color-exito-texto);
+}
+.insignia--pago-anulado {
+  background: var(--color-inactivo-fondo);
+  color: var(--color-inactivo-texto);
+  text-decoration: line-through;
+}
+/* Cuenta de una tienda: exigible y por entregar debajo del crédito */
+.cuenta-tienda__desglose {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--esp-4);
+  margin: var(--esp-4) 0 0;
+}
+.cuenta-tienda__desglose > div {
+  background: var(--color-superficie-2);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-control);
+  padding: var(--esp-3) var(--esp-4);
+}
+.cuenta-tienda__desglose dt {
+  color: var(--color-texto-suave);
+  font-size: 0.875rem;
+}
+.cuenta-tienda__desglose dd {
+  margin: var(--esp-1) 0 0;
+  font-weight: 700;
+  color: var(--color-principal);
+}
