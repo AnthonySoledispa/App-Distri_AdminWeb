@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { listarPagos } from '../services/api/cobros.js';
 import { listarClientes } from '../services/api/clientes.js';
 import { listarUsuarios } from '../services/api/usuarios.js';
@@ -35,14 +35,18 @@ export default function PagosPage() {
 
   const recargar = useCallback(() => setRecarga((n) => n + 1), []);
 
-  // Primera visita sin filtros: últimos 30 días. Solo al montar; después, vaciar las fechas es elección del usuario.
+  // Primera visita sin filtros: últimos 30 días ("hoy" en Ecuador). Solo al montar; después, las fechas son elección
+  // del usuario. `cambiar` cambia de identidad con cada cambio de la URL: si fuera dependencia del efecto, este
+  // volvería a fijar el rango por defecto tras cada fecha escrita y la revertiría. Se usa el del primer render
+  // (lee la URL vigente de window.location, así que no queda desactualizado).
   const [entroSinFiltros] = useState(() => CLAVES.every((k) => !valores[k]));
   const [defectoListo, setDefectoListo] = useState(!entroSinFiltros);
+  const cambiarAlMontar = useRef(cambiar);
   useEffect(() => {
     if (!entroSinFiltros) return;
-    cambiar(rangoPorDefecto());
+    cambiarAlMontar.current(rangoPorDefecto());
     setDefectoListo(true);
-  }, [entroSinFiltros, cambiar]);
+  }, [entroSinFiltros]);
 
   // Listas de los filtros (si fallan, los select quedan con "Todas"/"Todos").
   useEffect(() => {

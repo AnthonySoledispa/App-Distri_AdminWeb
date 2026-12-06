@@ -51,6 +51,8 @@ El puerto **5173 es obligatorio** (`strictPort`): el backend solo admite CORS de
   - **Usuarios de prueba:** al terminar, el `globalTeardown` (script `limpiar-datos-e2e.js` del backend) borra los usuarios `e2e.%@prueba.local` que **no tengan historial** en ninguna tabla (ni pedidos, pagos o movimientos, ni haber creado una tienda o entregado un pedido: varias FK son `SET NULL` y borrarlos vaciaría ese dato). Las sesiones se borran en cascada. Las cuentas `TEST_ADMIN_*` / `TEST_REPARTIDOR_*` nunca se borran. Para ver qué borraría sin cambiar nada: `npm run limpiar:e2e -- --simular` en el backend.
   - Para correr un solo navegador: `npx playwright test --project=chrome` o `--project=msedge`; para un solo archivo, `npx playwright test --project=chrome tests/e2e/pedidos.spec.js`.
 - **Cómo correrlas:** `npm test` (vitest, unitarias) y `npm run test:e2e` o `npx playwright test --project=chrome` (E2E; no requieren tener levantados el backend :3000 ni el panel :5173).
+  - **Para la suite completa de E2E, deje encendida solo MariaDB (XAMPP)** y cierre el backend normal (:3000), el panel normal (`npm run dev`, :5173) y la app web del repartidor (:5175) si estaban abiertos. Playwright levanta sus propios servidores en :3100 y :5174; con los normales también encendidos, el equipo va más cargado y aparecieron `page.goto` que superaban los 30 s en pruebas distintas en cada corrida (con solo MariaDB encendida no pasó). No se suben los tiempos de espera: se libera el equipo.
+  - Al terminar, vuelva a levantar el backend y el panel normales si los necesita.
 
 ## Productos e inventario (Módulo 2)
 
@@ -184,16 +186,19 @@ La sección **Cobros** de la barra lateral lleva a `/cobros`, con subnavegación
 | W119 | `/cobros` sin sesión lleva al login y vuelve | RF-05 |
 | W120 | Cuentas por cobrar: la tienda E2E aparece con su saldo; el filtro de ruta funciona | RF-43 |
 | W121 | Abono de 40 sobre 100: el saldo baja a 60 en la cuenta, la ficha de la tienda y el pedido | CA-07, RF-41 |
-| W122 | Abono mayor que el saldo: lo bloquea el cliente; con el cliente forzado, el 409 muestra el saldo real | TP-06, RF-42 |
+| W122 | Abono mayor que el saldo: lo bloquea el cliente; con el cliente forzado, el backend responde 409 `ABONO_EXCEDE_SALDO` y se muestra el saldo real | TP-06, RF-42 |
 | W123 | Pedido a crédito despachado: sin botón de abono | D3 |
 | W124 | Anular un abono con motivo: el saldo vuelve a subir y aparece "Anulado" en Pagos | D5, RNF-03 |
 | W125 | Pago al contado de una entrega confirmada: sin "Anular" | D5 |
 | W126 | Pagos: últimos 30 días, filtros, paginación y total válido (simulado) | RNF-03 |
+| W126b | Con el reloj del navegador a las 20:00 de Ecuador (01:00 UTC del día siguiente), "hoy" del rango por defecto es el día de Ecuador; escribir una fecha no se revierte | RNF-03 |
+| W126c | Las fechas escritas en Pagos se quedan en la URL, en los campos y en la consulta (no vuelven a los últimos 30 días), también al recargar | RNF-03 |
 | W127 | Token de repartidor en `/pagos` y `/cuentas-por-cobrar` da 403 | CA-02 |
 | W128 | 503 en `/cobros` y `/cobros/pagos`: Reintentar | RNF-05 |
 | W129 | Del pedido al abono desde la sección Cobro (saldo completo) | RF-40 |
 | W130 | "4a0,5x9" deja "40,59"; pegar "1.234,50" no cambia el campo y avisa; Transferencia sin comprobante: error sin petición | validaciones |
 | W131 | Confirmar un pedido al contado **sin cobro** da 400 con el total y el pedido sigue despachado, sin pagos | D2 |
+| W132 | Abono con fecha anterior a la entrega (backend real): 400 en `fecha_pago` con la fecha de la entrega; sin pagos y saldo igual | RF-41 |
 
 ### Pruebas manuales pendientes (Módulo 6)
 

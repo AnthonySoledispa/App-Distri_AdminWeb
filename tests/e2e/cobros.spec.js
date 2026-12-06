@@ -1,4 +1,4 @@
-// Pruebas E2E del Módulo 6 (ventas y cobros): W119 a W131. Datos reales por la API (datosCobros.js) y, donde hace
+// Pruebas E2E del Módulo 6 (ventas y cobros): W119 a W132 (con W126b y W126c). Datos reales por la API (datosCobros.js) y, donde hace
 // falta volumen o un error del servidor, respuestas simuladas con page.route.
 import { test, expect } from '@playwright/test';
 import { API, conAuth, entrarComoAdmin, hayCredenciales, hayRepartidor, iniciarSesionUI, loginApi, repartidor } from './credenciales.js';
@@ -15,6 +15,7 @@ import {
   totalPedidoApi,
 } from './datosCobros.js';
 import { formatearDia, hoyLocalISO } from '../../src/utils/formato.js';
+import { sumarDias } from '../../src/utils/despachos.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -133,7 +134,9 @@ test.describe('Cobros (RF-40 a RF-43)', () => {
     await dialogo.getByLabel('Monto ($)').fill('150');
     const respuesta = page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/pagos$/.test(r.url()));
     await dialogo.getByRole('button', { name: 'Registrar abono' }).click();
-    expect((await respuesta).status()).toBe(409);
+    const r409 = await respuesta;
+    expect(r409.status()).toBe(409);
+    expect((await r409.json()).codigo).toBe('ABONO_EXCEDE_SALDO');
     await expect(dialogo.getByText('El abono supera el saldo pendiente del pedido. Saldo: $100,00.')).toBeVisible();
     await expect(dialogo.locator('.dialogo-abono__saldo dd')).toHaveText(dinero('100,00'));
     expect(envios).toHaveLength(1);
@@ -234,6 +237,60 @@ test.describe('Cobros (RF-40 a RF-43)', () => {
     await page.getByRole('button', { name: 'Limpiar filtros' }).click();
     await expect(page).toHaveURL(new RegExp(`hasta=${hoyLocalISO()}`));
     await expect(page).not.toHaveURL(/tipo=/);
+  });
+
+  test('W126b (RNF-03): con el reloj a las 20:00 de Ecuador (01:00 UTC del día siguiente) "hoy" es el día de Ecuador', async ({ page, request }) => {
+    // Reloj del navegador fijo en el pasado (la sesión creada ahora no caduca por inactividad).
+    const ahora = new Date('2026-12-05T20:00:00-05:00');
+    await page.clock.setFixedTime(ahora);
+    const pedidas = [];
+    await page.route(/\/api\/pagos\?/, (r) => {
+      pedidas.push(new URL(r.request().url()).searchParams);
+      return r.fulfill(json({ ok: true, data: { items: [], total: 0, pagina: 1, limite: 20, resumen: { total_valido: 0 } } }));
+    });
+
+    await entrarComoAdmin(page, request, '/cobros/pagos');
+    await expect(page).toHaveURL(/desde=2026-11-06&hasta=2026-12-05/);
+    await expect(page.getByLabel('Hasta')).toHaveValue('2026-12-05');
+    await expect.poll(() => pedidas.at(-1)?.get('hasta')).toBe(hoyLocalISO(ahora));
+    expect(hoyLocalISO(ahora)).toBe('2026-12-05');
+    expect(ahora.toISOString().slice(0, 10)).toBe('2026-12-06'); // en UTC ya sería el día siguiente
+
+    // Con el reloj fijo, escribir una fecha tampoco se revierte.
+    await page.getByLabel('Desde').fill('2026-11-20');
+    await expect.poll(() => pedidas.at(-1)?.get('desde')).toBe('2026-11-20');
+    await expect(page).toHaveURL(/desde=2026-11-20&hasta=2026-12-05/);
+    await expect(page.getByLabel('Desde')).toHaveValue('2026-11-20');
+  });
+
+  test('W126c (RNF-03): las fechas escritas en Pagos se quedan (no vuelven a los últimos 30 días)', async ({ page, request }) => {
+    const pedidas = [];
+    await page.route(/\/api\/pagos\?/, (r) => {
+      pedidas.push(new URL(r.request().url()).searchParams);
+      return r.fulfill(json({ ok: true, data: { items: [], total: 0, pagina: 1, limite: 20, resumen: { total_valido: 0 } } }));
+    });
+    const hoy = hoyLocalISO();
+    const desde = sumarDias(hoy, -45);
+    const hasta = sumarDias(hoy, -10);
+
+    await entrarComoAdmin(page, request, '/cobros/pagos');
+    await expect(page).toHaveURL(new RegExp(`desde=${sumarDias(hoy, -29)}&hasta=${hoy}`));
+
+    await page.getByLabel('Desde').fill(desde);
+    await expect.poll(() => pedidas.at(-1)?.get('desde')).toBe(desde);
+    await page.getByLabel('Hasta').fill(hasta);
+    await expect.poll(() => pedidas.at(-1)?.get('hasta')).toBe(hasta);
+    // La última consulta lleva las dos fechas escritas y la URL y los campos las conservan.
+    expect(pedidas.at(-1).get('desde')).toBe(desde);
+    await expect(page).toHaveURL(new RegExp(`desde=${desde}&hasta=${hasta}`));
+    await expect(page.getByLabel('Desde')).toHaveValue(desde);
+    await expect(page.getByLabel('Hasta')).toHaveValue(hasta);
+
+    // Al recargar la página, la URL ya trae filtros: no se fija el rango por defecto.
+    await page.reload();
+    await expect(page.getByLabel('Desde')).toHaveValue(desde);
+    await expect(page.getByLabel('Hasta')).toHaveValue(hasta);
+    expect(pedidas.at(-1).get('desde')).toBe(desde);
   });
 
   test('W127 (CA-02): un token de repartidor recibe 403 en pagos y cuentas por cobrar', async ({ request }) => {
@@ -338,5 +395,27 @@ test.describe('Cobros (RF-40 a RF-43)', () => {
     await expect(page.locator('.ficha-producto__titulo')).toContainText('Despachado');
     await expect(seccionCobro(page).getByText('Se cobra al contado al entregar.')).toBeVisible();
     await expect(seccionCobro(page).getByText('Este pedido aún no tiene pagos.')).toBeVisible();
+  });
+
+  test('W132 (RF-41): un abono con fecha anterior a la entrega lo rechaza el backend con 400 en fecha_pago y no cambia el saldo', async ({ request }) => {
+    const token = await tokenAdmin(request);
+    const datos = await prepararRuta(request, token);
+    const pedido = await pedidoEntregado(request, token, datos, { cantidad: 4 });
+    const entrega = hoyLocalISO(); // se entregó hoy (hora de Ecuador)
+
+    const r = await request.post(`${API}/pagos`, {
+      ...conAuth(token),
+      data: { pedido_id: pedido.id, monto: 10, fecha_pago: sumarDias(entrega, -1), metodo: 'efectivo' },
+    });
+    expect(r.status()).toBe(400);
+    const cuerpo = await r.json();
+    expect(cuerpo.ok).toBe(false);
+    expect(cuerpo.errores).toEqual([
+      { campo: 'fecha_pago', mensaje: `La fecha del pago no puede ser anterior a la entrega del pedido (${formatearDia(entrega)}).` },
+    ]);
+
+    const ficha = (await (await request.get(`${API}/pedidos/${pedido.id}`, conAuth(token))).json()).data;
+    expect(ficha.cobro.pagos).toEqual([]);
+    expect(Number(ficha.cobro.saldo)).toBe(40);
   });
 });
