@@ -122,3 +122,19 @@
 .dialogo-anular__texto {
   margin: 0 0 var(--esp-4);
 }
+
+/* P7: sección "Cobro" de la ficha del pedido */
+.seccion-cobro__pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+  margin-top: var(--esp-3);
+}
+.seccion-cobro__nota {
+  margin: 0;
+  color: var(--color-texto-suave);
+}
+.seccion-cobro__pagos {
+  margin-top: var(--esp-4);
+}

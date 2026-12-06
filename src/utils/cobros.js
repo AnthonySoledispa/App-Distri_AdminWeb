@@ -146,3 +146,38 @@ export function validarMotivoAnulacion(texto) {
   if (t.length > MOTIVO_MAX) return `El motivo no puede superar ${MOTIVO_MAX} caracteres.`;
   return '';
 }
+
+/**
+ * Nota de la sección "Cobro" de un pedido (P7) según su tipo y estado ('' si no hace falta nota).
+ * pedido: detalle de GET /pedidos/:id ({ tipo_pago, estado, cobro: { saldo, pagos } }).
+ */
+export function notaCobroPedido(pedido) {
+  if (!pedido) return '';
+  if (pedido.estado === 'cancelado') return 'Pedido cancelado: no tiene saldo por cobrar.';
+  if (pedido.tipo_pago === 'contado') {
+    if (pedido.estado !== 'entregado') return 'Se cobra al contado al entregar.';
+    const cobro = (pedido.cobro?.pagos ?? []).find((p) => p.tipo === 'contado' && p.estado === 'valido');
+    if (!cobro) return 'Entregado sin cobro al contado registrado.';
+    return `Cobrado al contado el ${formatearDia(cobro.fecha_pago)} por ${cobro.cobrado_por_nombre ?? '—'}.`;
+  }
+  if (aCentavos(pedido.cobro?.saldo ?? 0) === 0) return 'Pagado por completo.';
+  if (pedido.estado !== 'entregado') return 'Se podrá abonar al entregarse.';
+  return '';
+}
+
+/**
+ * Datos que necesita DialogoAbono a partir del detalle del pedido. La entrega sale del despacho y, si falta
+ * (pedidos antiguos), del historial 'entregado' más reciente; diaEntrega usa la fecha del pedido como último recurso.
+ */
+export function pedidoParaAbono(pedido) {
+  const historial = [...(pedido.historial ?? [])].reverse().find((h) => h.estado_nuevo === 'entregado');
+  return {
+    pedido_id: pedido.id,
+    numero: pedido.numero,
+    total: pedido.cobro?.total ?? pedido.total,
+    pagado: pedido.cobro?.pagado ?? 0,
+    saldo: pedido.cobro?.saldo ?? 0,
+    entregado_en: pedido.despacho?.entregado_en ?? historial?.creado_en ?? null,
+    fecha_pedido: pedido.fecha_pedido,
+  };
+}
