@@ -394,7 +394,7 @@ test.describe('Despachos: D3, D5, D13 y sesión', () => {
     const { pedido: pendiente } = await pedidoDespachadoApi(request, token, { ruta, fecha: hoy });
 
     // R1 confirma una entrega (app móvil: login 'movil'). Desde el M6 un pedido al contado se confirma con su cobro
-    // por el total exacto (COBRO_CONTADO_OBLIGATORIO): el total se lee del pedido, no se fija a mano.
+    // por el total exacto (regla D2 del backend): el total se lee del pedido, no se fija a mano.
     const sesionR1 = await loginApi(request, repartidor, 'movil');
     const total = await totalPedidoApi(request, token, entregado.id);
     const confirmada = await request.patch(`${API}/repartidor/entregas/${entregado.id}/confirmar`, {
