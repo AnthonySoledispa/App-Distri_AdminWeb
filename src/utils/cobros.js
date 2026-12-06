@@ -1,6 +1,7 @@
 // Utilidades del Módulo 6 en la interfaz. Mismas reglas y textos que el backend (validacionesCobros y
 // cobros.service), que valida de nuevo y decide: aquí solo se evita enviar lo que de seguro será rechazado.
-import { formatearDia, formatearMoneda } from './formato.js';
+import { formatearDia, formatearMoneda, hoyLocalISO } from './formato.js';
+import { sumarDias } from './despachos.js';
 import { MAX_TOTAL } from './pedidos.js';
 
 export const METODOS_PAGO = { efectivo: 'Efectivo', transferencia: 'Transferencia' };
@@ -107,4 +108,21 @@ export function textoAntiguedad(dias) {
 /** Solo un abono válido se puede anular; los cobros al contado no se anulan (D5). */
 export function puedeAnular(pago) {
   return Boolean(pago) && pago.estado === 'valido' && pago.tipo === 'abono';
+}
+
+export const DIAS_POR_DEFECTO = 30;
+export const RANGO_MAX_DIAS = 366;
+
+/** Rango por defecto de la lista de pagos: los últimos 30 días, hoy incluido (fechas de Ecuador). */
+export function rangoPorDefecto(hoy = hoyLocalISO()) {
+  return { desde: sumarDias(hoy, -(DIAS_POR_DEFECTO - 1)), hasta: hoy };
+}
+
+/** Error del rango de fechas de pagos ('' si es válido): desde <= hasta y como máximo 366 días (mismo límite del backend). */
+export function errorRangoPagos(desde, hasta) {
+  if (!desde || !hasta) return '';
+  if (desde > hasta) return 'La fecha "Desde" no puede ser posterior a "Hasta".';
+  const dias = (Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86400000 + 1;
+  if (dias > RANGO_MAX_DIAS) return `El rango no puede superar ${RANGO_MAX_DIAS} días.`;
+  return '';
 }

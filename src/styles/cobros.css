@@ -76,3 +76,19 @@
   font-weight: 700;
   color: var(--color-principal);
 }
+/* Lista de pagos: contador y total válido en la misma línea */
+.pagos__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
+.pagos__total {
+  margin: 0 0 var(--esp-3);
+  color: var(--color-texto-suave);
+}
+.pagos__total strong {
+  color: var(--color-principal);
+  font-size: 1.125rem;
+}
