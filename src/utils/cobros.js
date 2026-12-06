@@ -2,7 +2,7 @@
 // cobros.service), que valida de nuevo y decide: aquí solo se evita enviar lo que de seguro será rechazado.
 import { formatearDia, formatearMoneda, hoyLocalISO } from './formato.js';
 import { sumarDias } from './despachos.js';
-import { MAX_TOTAL } from './pedidos.js';
+import { MAX_TOTAL, MOTIVO_MAX, MOTIVO_MIN } from './pedidos.js';
 
 export const METODOS_PAGO = { efectivo: 'Efectivo', transferencia: 'Transferencia' };
 export const TIPOS_REGISTRO = { contado: 'Contado', abono: 'Abono' };
@@ -124,5 +124,25 @@ export function errorRangoPagos(desde, hasta) {
   if (desde > hasta) return 'La fecha "Desde" no puede ser posterior a "Hasta".';
   const dias = (Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86400000 + 1;
   if (dias > RANGO_MAX_DIAS) return `El rango no puede superar ${RANGO_MAX_DIAS} días.`;
+  return '';
+}
+
+/**
+ * Día de la entrega de un pedido en Ecuador ('YYYY-MM-DD'), fecha mínima del abono (regla del 05/12): entregado_en
+ * (marca UTC) pasado a la zona del negocio; si falta, la fecha del pedido. El backend aplica la misma regla y decide.
+ */
+export function diaEntrega(pedido) {
+  const marca = pedido?.entregado_en ? new Date(pedido.entregado_en) : null;
+  if (marca && !Number.isNaN(marca.getTime())) return hoyLocalISO(marca);
+  const m = /^\d{4}-\d{2}-\d{2}/.exec(String(pedido?.fecha_pedido ?? ''));
+  return m ? m[0] : '';
+}
+
+/** Motivo de la anulación de un abono: obligatorio, 3 a 255 caracteres (mismos textos que el backend, D5). '' si es válido. */
+export function validarMotivoAnulacion(texto) {
+  const t = typeof texto === 'string' ? texto.trim() : '';
+  if (t === '') return 'Indique el motivo de la anulación.';
+  if (t.length < MOTIVO_MIN) return `El motivo debe tener al menos ${MOTIVO_MIN} caracteres.`;
+  if (t.length > MOTIVO_MAX) return `El motivo no puede superar ${MOTIVO_MAX} caracteres.`;
   return '';
 }

@@ -6,6 +6,7 @@ import { formatearMoneda } from '../utils/formato.js';
 import { errorRangoPagos, rangoPorDefecto } from '../utils/cobros.js';
 import { mensajeError } from '../utils/mensajesError.js';
 import { useParametrosUrl } from '../hooks/useParametrosUrl.js';
+import { useAviso } from '../hooks/useAviso.js';
 import Boton from '../components/ui/Boton.jsx';
 import Alerta from '../components/ui/Alerta.jsx';
 import Cargando from '../components/ui/Cargando.jsx';
@@ -13,6 +14,7 @@ import Paginacion from '../components/ui/Paginacion.jsx';
 import SubnavCobros from '../components/cobros/SubnavCobros.jsx';
 import FiltrosPagos from '../components/cobros/FiltrosPagos.jsx';
 import TablaPagos from '../components/cobros/TablaPagos.jsx';
+import DialogoAnularPago from '../components/cobros/DialogoAnularPago.jsx';
 
 // Módulo 6, RNF-03: todos los pagos (contado y abonos, también anulados). El título lo pone PanelLayout.
 // Al entrar sin filtros se fijan los últimos 30 días en la URL; desde la cuenta de una tienda (?cliente_id=) se ven
@@ -28,6 +30,8 @@ export default function PagosPage() {
   const [recarga, setRecarga] = useState(0);
   const [tiendas, setTiendas] = useState([]);
   const [usuarios, setUsuarios] = useState([]);
+  const [anulando, setAnulando] = useState(null); // pago con el diálogo de anulación abierto
+  const { aviso, mostrarAviso } = useAviso();
 
   const recargar = useCallback(() => setRecarga((n) => n + 1), []);
 
@@ -136,6 +140,7 @@ export default function PagosPage() {
             ocupado={cargando}
             titulo="Lista de pagos"
             vacioTexto="No hay pagos que coincidan con los filtros."
+            onAnular={setAnulando}
           />
           <Paginacion
             pagina={resultado.pagina}
@@ -145,6 +150,24 @@ export default function PagosPage() {
             onCambiar={(n) => cambiar({ pagina: n > 1 ? String(n) : '' })}
           />
         </div>
+      )}
+
+      {anulando && (
+        <DialogoAnularPago
+          pago={anulando}
+          onAnulado={(m) => {
+            setAnulando(null);
+            mostrarAviso(m);
+            recargar();
+          }}
+          onCambio={recargar}
+          onCerrar={() => setAnulando(null)}
+        />
+      )}
+      {aviso && (
+        <Alerta tipo={aviso.tipo} className="aviso-flotante">
+          {aviso.texto}
+        </Alerta>
       )}
     </>
   );

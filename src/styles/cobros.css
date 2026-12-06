@@ -92,3 +92,33 @@
   color: var(--color-principal);
   font-size: 1.125rem;
 }
+
+/* P6: cabecera del diálogo de abono (pedido, tienda, total, pagado y saldo) */
+.dialogo-abono__resumen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--esp-2) var(--esp-3);
+  margin: 0 0 var(--esp-3);
+  padding: var(--esp-3);
+  border-radius: var(--radio);
+  background: var(--color-fondo);
+}
+.dialogo-abono__resumen dt {
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+}
+.dialogo-abono__resumen dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dialogo-abono__saldo dd {
+  color: var(--color-principal);
+  font-size: 1.1rem;
+}
+.dialogo-abono__saldo-completo {
+  white-space: nowrap;
+}
+.dialogo-anular__texto {
+  margin: 0 0 var(--esp-4);
+}

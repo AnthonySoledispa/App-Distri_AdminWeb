@@ -4,6 +4,7 @@ import { obtenerCuenta } from '../services/api/cobros.js';
 import { formatearMoneda } from '../utils/formato.js';
 import { mensajeError } from '../utils/mensajesError.js';
 import { etiquetaEstado } from '../utils/validacionesUsuario.js';
+import { useAviso } from '../hooks/useAviso.js';
 import Boton from '../components/ui/Boton.jsx';
 import Alerta from '../components/ui/Alerta.jsx';
 import Cargando from '../components/ui/Cargando.jsx';
@@ -12,9 +13,11 @@ import SubnavCobros from '../components/cobros/SubnavCobros.jsx';
 import ResumenCredito from '../components/clientes/ResumenCredito.jsx';
 import TablaPedidosConSaldo from '../components/cobros/TablaPedidosConSaldo.jsx';
 import TablaPagos from '../components/cobros/TablaPagos.jsx';
+import DialogoAbono from '../components/cobros/DialogoAbono.jsx';
+import DialogoAnularPago from '../components/cobros/DialogoAnularPago.jsx';
 
 // Módulo 6, RF-41 y RF-43: cuenta de una tienda (crédito, desglose, pedidos con saldo y últimos pagos).
-// El título de la pestaña lo pone PanelLayout. El abono y la anulación se conectan en P6 (diálogos).
+// El título de la pestaña lo pone PanelLayout. Desde aquí se registran abonos y se anulan (P6).
 
 export default function CuentaTiendaPage() {
   const { id } = useParams();
@@ -25,6 +28,9 @@ export default function CuentaTiendaPage() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [recarga, setRecarga] = useState(0);
+  const [abonando, setAbonando] = useState(null); // fila del pedido con el diálogo de abono abierto
+  const [anulando, setAnulando] = useState(null); // pago con el diálogo de anulación abierto
+  const { aviso, mostrarAviso } = useAviso();
 
   const recargar = useCallback(() => setRecarga((n) => n + 1), []);
 
@@ -33,6 +39,8 @@ export default function CuentaTiendaPage() {
     setCuenta(null);
     setNoExiste(!idValido);
     setError('');
+    setAbonando(null);
+    setAnulando(null);
   }, [id, idValido]);
 
   useEffect(() => {
@@ -143,7 +151,7 @@ export default function CuentaTiendaPage() {
           <h3 id="titulo-pedidos-saldo">Pedidos con saldo</h3>
         </div>
         <div className="tabla-caja">
-          <TablaPedidosConSaldo pedidos={pedidos} ocupado={cargando} />
+          <TablaPedidosConSaldo pedidos={pedidos} ocupado={cargando} onAbonar={setAbonando} />
         </div>
       </section>
 
@@ -160,9 +168,41 @@ export default function CuentaTiendaPage() {
             ocupado={cargando}
             titulo="Pagos recientes de la tienda"
             vacioTexto="Esta tienda aún no tiene pagos registrados."
+            onAnular={setAnulando}
           />
         </div>
       </section>
+
+      {abonando && (
+        <DialogoAbono
+          pedido={abonando}
+          tienda={t.nombre}
+          onRegistrado={(m) => {
+            setAbonando(null);
+            mostrarAviso(m);
+            recargar();
+          }}
+          onCambio={recargar}
+          onCerrar={() => setAbonando(null)}
+        />
+      )}
+      {anulando && (
+        <DialogoAnularPago
+          pago={anulando}
+          onAnulado={(m) => {
+            setAnulando(null);
+            mostrarAviso(m);
+            recargar();
+          }}
+          onCambio={recargar}
+          onCerrar={() => setAnulando(null)}
+        />
+      )}
+      {aviso && (
+        <Alerta tipo={aviso.tipo} className="aviso-flotante">
+          {aviso.texto}
+        </Alerta>
+      )}
     </>
   );
 }
