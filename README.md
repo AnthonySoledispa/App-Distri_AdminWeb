@@ -1,6 +1,6 @@
 # DistriGO – Panel web de administración (AdminWeb)
 
-Panel web del **administrador** de DistriGO. Módulo 1 (Autenticación y usuarios, RF-01 a RF-08): inicio de sesión, cierre de sesión, control de inactividad y gestión de usuarios (listar, filtrar, crear, editar, activar y desactivar). Módulo 2 (Productos e inventario, RF-09 a RF-19): productos, categorías, unidades, entradas, ajustes, lotes y caducidad, movimientos y alertas. Módulo 3 (Clientes, RF-20 a RF-24): tiendas, rutas de reparto, crédito y historial de compras. Módulo 4 (Pedidos, RF-25 a RF-31): alta, lista, ficha y cancelación. Módulo 5 (Despachos y rutas, RF-32 a RF-38): días de visita, asignación de repartidores, despacho y nota de entrega en PDF.
+Panel web del **administrador** de DistriGO. Módulo 1 (Autenticación y usuarios, RF-01 a RF-08): inicio de sesión, cierre de sesión, control de inactividad y gestión de usuarios (listar, filtrar, crear, editar, activar y desactivar). Módulo 2 (Productos e inventario, RF-09 a RF-19): productos, categorías, unidades, entradas, ajustes, lotes y caducidad, movimientos y alertas. Módulo 3 (Clientes, RF-20 a RF-24): tiendas, rutas de reparto, crédito y historial de compras. Módulo 4 (Pedidos, RF-25 a RF-31): alta, lista, ficha y cancelación. Módulo 5 (Despachos y rutas, RF-32 a RF-38): días de visita, asignación de repartidores, despacho y nota de entrega en PDF. Módulo 6 (Ventas y cobros, RF-39 a RF-43): cuentas por cobrar, cuenta de cada tienda, lista de pagos, abonos a crédito y anulación de abonos.
 
 Stack: React 19 + Vite 8 (JavaScript) y react-router 7. Diseño propio con CSS y variables, sin frameworks de UI. Toda la lógica y los permisos viven en el backend; este panel solo consume su API REST.
 
@@ -46,8 +46,9 @@ El puerto **5173 es obligatorio** (`strictPort`): el backend solo admite CORS de
   - Las pruebas del Módulo 2 crean por la API sus propias unidades, categorías y productos (nombres con la marca `E2E`) y se borran al terminar la suite (`globalTeardown` ejecuta `node scripts/limpiar-datos-e2e.js` en el backend; si el script no existe, solo avisa); los lotes vencidos se simulan con `page.route` porque la API no admite registrar mercadería ya vencida. Se fija la zona horaria `America/Guayaquil` para que las fechas sean estables.
   - Las pruebas del Módulo 3 crean por la API rutas y tiendas con nombre `E2E ...`; el mismo `globalTeardown` las borra. El crédito excedido, el saldo pendiente, el historial paginado y los errores 503 se simulan con `page.route` porque hasta el Módulo 4 no existían pedidos ni pagos (en ese módulo el saldo era siempre 0 y el historial estaba vacío).
   - Las pruebas del Módulo 4 (`tests/e2e/pedidos.spec.js`, ayudas en `tests/e2e/datosPedidos.js`) crean por la API tiendas, productos y pedidos `E2E ...`; el mismo `globalTeardown` los borra. Los estados que la API no permite provocar (pedido despachado, 409 al cancelar, 503, listas largas) se simulan con `page.route`.
-  - Las pruebas del Módulo 5 (`tests/e2e/despachos.spec.js` y `rutas.spec.js`, ayudas en `tests/e2e/datosDespachos.js`) crean por la API rutas, asignaciones, tiendas, productos y pedidos `E2E ...`, y un segundo repartidor fijo, **"E2E Repartidor Dos"** (`e2e.repartidor.dos@prueba.local`), que se crea una sola vez y queda en la base (como los demás usuarios de prueba). Su contraseña se genera al azar (`randomBytes`) en cada creación y nunca está en el código; el `globalTeardown` lo deja **desactivado** al final y `segundoRepartidor()` lo reactiva al empezar la siguiente ejecución. Los 409, 403 y 503 que no se pueden provocar de forma estable se simulan con `page.route`.
-  - Los usuarios creados por las pruebas (`e2e.<marca>@prueba.local`) quedan en la base de datos, desactivados al terminar.
+  - Las pruebas del Módulo 5 (`tests/e2e/despachos.spec.js` y `rutas.spec.js`, ayudas en `tests/e2e/datosDespachos.js`) crean por la API rutas, asignaciones, tiendas, productos y pedidos `E2E ...`, y un segundo repartidor fijo, **"E2E Repartidor Dos"** (`e2e.repartidor.dos@prueba.local`), que `segundoRepartidor()` crea (o reactiva) al empezar. Su contraseña se genera al azar (`randomBytes`) en cada creación y nunca está en el código. Al final, el `globalTeardown` lo borra junto con los demás usuarios de prueba si ya no tiene historial; si le queda alguno, lo deja **desactivado**. Los 409, 403 y 503 que no se pueden provocar de forma estable se simulan con `page.route`.
+  - Las pruebas del Módulo 6 (`tests/e2e/cobros.spec.js`, ayudas en `tests/e2e/datosCobros.js`) crean por la API una ruta con el repartidor de prueba asignado hoy, una tienda, un producto y pedidos `E2E ...`, los despachan y el **repartidor de prueba confirma la entrega con su propio token** (login `movil`), como en la app. Un pedido **al contado** se confirma enviando su cobro por el total exacto, leído del pedido (`COBRO_CONTADO_OBLIGATORIO` sigue en `true`). El `globalTeardown` borra primero los pagos de esos pedidos y luego lo demás. La lista larga de pagos y el 503 se simulan con `page.route`.
+  - **Usuarios de prueba:** al terminar, el `globalTeardown` (script `limpiar-datos-e2e.js` del backend) borra los usuarios `e2e.%@prueba.local` que **no tengan historial** en ninguna tabla (ni pedidos, pagos o movimientos, ni haber creado una tienda o entregado un pedido: varias FK son `SET NULL` y borrarlos vaciaría ese dato). Las sesiones se borran en cascada. Las cuentas `TEST_ADMIN_*` / `TEST_REPARTIDOR_*` nunca se borran. Para ver qué borraría sin cambiar nada: `npm run limpiar:e2e -- --simular` en el backend.
   - Para correr un solo navegador: `npx playwright test --project=chrome` o `--project=msedge`; para un solo archivo, `npx playwright test --project=chrome tests/e2e/pedidos.spec.js`.
 - **Cómo correrlas:** `npm test` (vitest, unitarias) y `npm run test:e2e` o `npx playwright test --project=chrome` (E2E; no requieren tener levantados el backend :3000 ni el panel :5173).
 
@@ -153,6 +154,8 @@ La sección **Rutas** de la barra lateral lleva a `/rutas`; el CRUD de rutas sig
 | W117 | Errores de campo del servidor llevan el foco al campo (cambiar repartidor y ruta del despacho) | `despachos.spec.js` |
 | W118 | Estilo de Hoy/Mañana seleccionado y el formulario abre con hoy si el filtro es una fecha pasada | `despachos.spec.js` |
 
+W111 se actualizó en el Módulo 6: la entrega al contado se confirma con `cobro: { monto: <total del pedido>, metodo: 'efectivo' }`.
+
 ### Pruebas manuales pendientes (Módulo 5)
 
 Para hacer a mano por el usuario:
@@ -162,15 +165,54 @@ Para hacer a mano por el usuario:
 - [ ] **M30** Abrir el PDF descargado en el visor: tildes y eñes correctas y total igual al del pedido.
 - [ ] **M31** `/rutas`, la hoja de ruta y la ficha del pedido cargan en menos de 3 s.
 
+## Ventas y cobros (Módulo 6)
+
+La sección **Cobros** de la barra lateral lleva a `/cobros`, con subnavegación: Cuentas por cobrar · Pagos. Solo administrador.
+
+- **Cuentas por cobrar (`/cobros`, RF-43):** tarjetas con el total por cobrar, lo exigible y las tiendas con saldo. Filtros en la URL: buscar, ruta, estado de la tienda, orden y "Incluir tiendas sin saldo". La tabla muestra saldo pendiente, exigible (ya entregado), por entregar, crédito disponible ("Crédito excedido"), antigüedad y último pago.
+- **Cuenta de la tienda (`/cobros/tiendas/:id`, RF-41):** desglose de la deuda, crédito, pedidos con saldo y los 10 pagos más recientes ("Ver todos los pagos" abre la lista filtrada por la tienda). Un pedido a crédito solo admite abonos **entregado** (D3); los pendientes o despachados llevan la nota "Se podrá abonar al entregarse". Tienda inexistente: "Tienda no encontrada." con "Volver a cobros".
+- **Pagos (`/cobros/pagos`, RNF-03):** todos los cobros, contado y abonos, también los anulados (tachados, con el motivo). Al entrar sin filtros se fijan los **últimos 30 días**; filtros de tienda, cobrado por, tipo, método y estado; paginación de 20 y "Total cobrado (válido)". Un rango con "Desde" posterior a "Hasta" o de más de 366 días se avisa sin consultar.
+- **Registrar abono (RF-40 a RF-42):** desde la cuenta de la tienda o la sección **Cobro** de la ficha del pedido. El monto solo admite números (coma o punto, 2 decimales, 13 caracteres) al escribir y al pegar; con más de un separador ("1.234,50") el campo no cambia y avisa. "Saldo completo" llena el saldo. Fecha entre el día de la entrega (hora de Ecuador) y hoy. Con Transferencia el comprobante es obligatorio. Un abono mayor que el saldo lo bloquea el panel; si otro cobro se adelanta, el 409 muestra el **saldo actual** y la página se recarga. Mientras se envía, el diálogo no se cierra ni se envía dos veces.
+- **Anular un abono (D5):** motivo obligatorio (3 a 255). Los cobros **al contado no se anulan** (no muestran "Anular"). Un 409 (ya anulado) deja solo "Cerrar" y recarga.
+- **Ficha del pedido:** sección **Cobro** con total, pagado, saldo (crédito) y todos sus pagos; al contado entregado muestra "Cobrado al contado el dd/mm/aaaa por {repartidor}". **Ficha de la tienda:** botón "Ver cuenta por cobrar".
+- Toda regla de dinero se compara en centavos. El backend valida de nuevo y decide.
+
+### Pruebas E2E del Módulo 6 (`tests/e2e/cobros.spec.js`)
+
+| # | Qué comprueba | Liga |
+|---|---|---|
+| W119 | `/cobros` sin sesión lleva al login y vuelve | RF-05 |
+| W120 | Cuentas por cobrar: la tienda E2E aparece con su saldo; el filtro de ruta funciona | RF-43 |
+| W121 | Abono de 40 sobre 100: el saldo baja a 60 en la cuenta, la ficha de la tienda y el pedido | CA-07, RF-41 |
+| W122 | Abono mayor que el saldo: lo bloquea el cliente; con el cliente forzado, el 409 muestra el saldo real | TP-06, RF-42 |
+| W123 | Pedido a crédito despachado: sin botón de abono | D3 |
+| W124 | Anular un abono con motivo: el saldo vuelve a subir y aparece "Anulado" en Pagos | D5, RNF-03 |
+| W125 | Pago al contado de una entrega confirmada: sin "Anular" | D5 |
+| W126 | Pagos: últimos 30 días, filtros, paginación y total válido (simulado) | RNF-03 |
+| W127 | Token de repartidor en `/pagos` y `/cuentas-por-cobrar` da 403 | CA-02 |
+| W128 | 503 en `/cobros` y `/cobros/pagos`: Reintentar | RNF-05 |
+| W129 | Del pedido al abono desde la sección Cobro (saldo completo) | RF-40 |
+| W130 | "4a0,5x9" deja "40,59"; pegar "1.234,50" no cambia el campo y avisa; Transferencia sin comprobante: error sin petición | validaciones |
+| W131 | Confirmar un pedido al contado **sin cobro** da 400 con el total y el pedido sigue despachado, sin pagos | D2 |
+
+### Pruebas manuales pendientes (Módulo 6)
+
+Para hacer a mano por el usuario:
+
+- [ ] **M32** Teclado y foco en los diálogos de abono y anulación: Tab, Shift+Tab, Enter y Esc.
+- [ ] **M33** Chrome, Edge y Firefox: registrar un abono y anularlo.
+- [ ] **M34** `/cobros`, la cuenta de una tienda y `/cobros/pagos` cargan en menos de 3 s.
+- [ ] **M35** Montos con muchos decimales o pegados con coma de miles.
+
 ## Estructura
 
 ```
 src/
   assets/        logo reducido
-  components/    layout/ (barra lateral, cabecera), ui/ (botones, campos, modal...), sesion/, usuarios/, inventario/, clientes/
+  components/    layout/ (barra lateral, cabecera), ui/ (botones, campos, modal...), sesion/, usuarios/, inventario/, clientes/, pedidos/, despachos/, cobros/
   context/       AuthContext (sesión, inactividad), AlertasInventarioContext (contador de alertas) y sus hooks
   hooks/         useAviso, useParametrosUrl
-  pages/         Login, Inicio, Usuarios, Productos, Ficha de producto, Movimientos, Alertas, Categorías y unidades, Tiendas, Ficha de tienda, Rutas (CRUD), Rutas del día, Hoja de ruta, Pedidos, Nuevo pedido, Ficha de pedido, 404
+  pages/         Login, Inicio, Usuarios, Productos, Ficha de producto, Movimientos, Alertas, Categorías y unidades, Tiendas, Ficha de tienda, Rutas (CRUD), Rutas del día, Hoja de ruta, Pedidos, Nuevo pedido, Ficha de pedido, Cuentas por cobrar, Cuenta de la tienda, Pagos, 404
   routes/        RutaProtegida, RutaPublica
   services/      api/ (cliente HTTP, auth, usuarios) y almacenSesion
   styles/        variables, base, layout, componentes, login, inventario, clientes
@@ -183,6 +225,6 @@ tests/           unit/ y e2e/
 - **Sesión:** el token JWT se guarda en `sessionStorage` (sobrevive a F5 y se borra al cerrar la pestaña). La contraseña nunca se guarda.
 - **Inactividad:** el backend cierra la sesión tras 30 minutos sin peticiones. El panel avisa 60 segundos antes; ratón y teclado no renuevan la sesión, solo "Seguir conectado".
 - **Pantalla mínima:** 768 px (tablet). Por debajo de 1024 px la barra lateral se abre con el botón "Menú".
-- **Secciones futuras:** Cobros y Reportes aparecen deshabilitadas ("Próximamente") hasta sus módulos.
+- **Secciones futuras:** Reportes aparece deshabilitada ("Próximamente") hasta su módulo.
 - **Logo:** `src/assets/logo-distrigo.png` (320x320) y `public/favicon.png` (64x64) son reducciones del logo original de `Contexto/`.
 - **Instalación de dependencias:** `vitest@5.1.0` falla en `npm install` desde cero por un error de resolución de peers de npm 11; el `package-lock.json` incluido evita el problema (use `npm ci` o `npm install` con el lock presente).

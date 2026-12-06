@@ -1,7 +1,7 @@
 // Ayudas de las pruebas del Módulo 5: crean rutas, asignaciones y pedidos despachados por la API.
 // Las rutas y tiendas se llaman "E2E ..." y el globalTeardown las borra junto con sus asignaciones y pedidos.
-// Los usuarios no se borran: por eso solo se usa el repartidor de prueba y un segundo repartidor fijo
-// (E2E Repartidor Dos), que el globalTeardown deja desactivado y esta ayuda reactiva al empezar.
+// Se usa el repartidor de prueba y un segundo repartidor fijo (E2E Repartidor Dos). El globalTeardown lo borra si ya no
+// tiene historial (o lo deja desactivado) y esta ayuda lo crea o reactiva al empezar.
 import { randomBytes } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 import { API, asegurarRepartidor, conAuth, repartidor } from './credenciales.js';
@@ -26,7 +26,7 @@ export async function repartidorPrueba(request, token) {
   return { id: u.id, nombre: u.nombre };
 }
 
-/** Segundo repartidor activo (E2E Repartidor Dos); se crea una sola vez. Devuelve { id, nombre }. */
+/** Segundo repartidor activo (E2E Repartidor Dos); se crea si no existe. Devuelve { id, nombre }. */
 export async function segundoRepartidor(request, token) {
   let u = (await listaUsuarios(request, token)).find((x) => x.correo === CORREO_SEGUNDO);
   if (!u) {
