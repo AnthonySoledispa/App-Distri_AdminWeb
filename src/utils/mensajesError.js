@@ -68,6 +68,12 @@ export const MENSAJES = {
   PAGO_NO_ENCONTRADO: 'El pago no existe.',
   PAGO_YA_ANULADO: 'Este pago ya estaba anulado.',
   PAGO_NO_ANULABLE: 'Los cobros al contado no se anulan.',
+  // Plan R2: archivo del comprobante.
+  ALMACENAMIENTO_NO_CONFIGURADO: 'El archivo del comprobante no está disponible en este servidor. Registre el abono sin archivo.',
+  ALMACENAMIENTO_NO_DISPONIBLE: 'No se pudo contactar el almacenamiento de comprobantes. Intente de nuevo.',
+  SUBIDA_FALLIDA: 'No se pudo subir el archivo del comprobante. Intente de nuevo o quite el archivo.',
+  COMPROBANTE_YA_USADO: 'Este archivo de comprobante ya está vinculado a otro pago. Vuelva a adjuntarlo.',
+  COMPROBANTE_NO_ENCONTRADO: 'Este pago no tiene archivo de comprobante.',
 };
 
 export const CODIGOS_CLIENTES = [
@@ -122,6 +128,15 @@ export const CODIGOS_INVENTARIO = [
 ];
 
 export const CODIGOS_COBROS = ['ABONO_EXCEDE_SALDO', 'PEDIDO_NO_ABONABLE', 'PAGO_NO_ENCONTRADO', 'PAGO_YA_ANULADO', 'PAGO_NO_ANULABLE'];
+
+// Plan R2. Van antes que el 503 genérico: ALMACENAMIENTO_* son 503 pero con un mensaje propio.
+export const CODIGOS_COMPROBANTES = [
+  'ALMACENAMIENTO_NO_CONFIGURADO',
+  'ALMACENAMIENTO_NO_DISPONIBLE',
+  'SUBIDA_FALLIDA',
+  'COMPROBANTE_YA_USADO',
+  'COMPROBANTE_NO_ENCONTRADO',
+];
 
 const CODIGOS_CONEXION = ['RED', 'TIEMPO_AGOTADO', 'RESPUESTA_INVALIDA'];
 
@@ -196,7 +211,8 @@ export function mensajeError(e) {
         CODIGOS_CLIENTES.includes(e.codigo) ||
         CODIGOS_PEDIDOS.includes(e.codigo) ||
         CODIGOS_DESPACHOS.includes(e.codigo) ||
-        CODIGOS_COBROS.includes(e.codigo)
+        CODIGOS_COBROS.includes(e.codigo) ||
+        CODIGOS_COMPROBANTES.includes(e.codigo)
       )
         return MENSAJES[e.codigo];
       if (esServicioNoDisponible(e)) return MENSAJES.SERVICIO_NO_DISPONIBLE;

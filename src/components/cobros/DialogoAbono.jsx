@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { registrarPago } from '../../services/api/cobros.js';
+import { subirComprobanteAbono } from '../../services/api/comprobantes.js';
+import { ACEPTA_COMPROBANTE, COMPROBANTE_MAX_BYTES, revisarArchivoComprobante, tamanoLegible } from '../../utils/comprobantes.js';
 import { clasificarError } from '../../utils/erroresFormulario.js';
 import { formatearDia, formatearMoneda, hoyLocalISO } from '../../utils/formato.js';
 import { mensajeError } from '../../utils/mensajesError.js';
@@ -17,9 +19,18 @@ import Boton from '../ui/Boton.jsx';
 import CampoTexto from '../ui/CampoTexto.jsx';
 import CampoSelect from '../ui/CampoSelect.jsx';
 import CampoArea from '../ui/CampoArea.jsx';
+import CampoArchivo from '../ui/CampoArchivo.jsx';
 import Alerta from '../ui/Alerta.jsx';
 
-const CAMPOS = ['monto', 'fecha_pago', 'metodo', 'comprobante', 'observacion'];
+const CAMPOS = ['monto', 'fecha_pago', 'metodo', 'comprobante', 'archivo', 'observacion'];
+// Plan R2: errores del archivo del comprobante que se muestran junto al campo (no arriba).
+const ERRORES_ARCHIVO = {
+  SUBIDA_FALLIDA: 'archivo',
+  ALMACENAMIENTO_NO_CONFIGURADO: 'archivo',
+  ALMACENAMIENTO_NO_DISPONIBLE: 'archivo',
+  COMPROBANTE_YA_USADO: 'archivo',
+};
+const REINTENTABLES = ['SUBIDA_FALLIDA', 'ALMACENAMIENTO_NO_DISPONIBLE'];
 const OPCIONES_METODO = Object.entries(METODOS_PAGO).map(([valor, etiqueta]) => ({ valor, etiqueta }));
 // Errores del backend que dejan el diálogo desactualizado: se avisa y la página se recarga detrás.
 const CODIGOS_RECARGA = ['PEDIDO_NO_ABONABLE', 'PEDIDO_NO_ENCONTRADO'];
@@ -34,6 +45,8 @@ const textoMonto = (valor) => (aCentavos(valor) / 100).toFixed(2).replace('.', '
  * - onRegistrado(mensaje): éxito; la página cierra el diálogo, muestra el aviso y recarga.
  * - onCambio(): el backend dijo que los datos cambiaron (saldo u otro estado); la página recarga sin cerrar el diálogo.
  * El monto solo admite números (filtrarMonto en onChange y onPaste) y no se puede cerrar ni enviar dos veces mientras se envía.
+ * Plan R2 (D-R3): con transferencia se puede adjuntar el archivo del comprobante (JPG, PNG o PDF, hasta 5 MB; opcional).
+ * Se revisa al elegirlo (tipo, tamaño y primeros bytes); al registrar se sube directo a R2 y se envía su llave.
  */
 export default function DialogoAbono({ pedido, tienda, onRegistrado, onCerrar, onCambio }) {
   const hoy = hoyLocalISO();
@@ -44,6 +57,10 @@ export default function DialogoAbono({ pedido, tienda, onRegistrado, onCerrar, o
   const [avisoMonto, setAvisoMonto] = useState('');
   const [errorGeneral, setErrorGeneral] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [subiendo, setSubiendo] = useState(false);
+  const [archivo, setArchivo] = useState(null);
+  // Archivo elegido que no pasó la revisión: se muestra con "Quitar" y bloquea el envío hasta quitarlo o elegir otro.
+  const [rechazado, setRechazado] = useState(null);
   const formRef = useRef(null);
   const pagado = Number(pedido.total) - saldo;
   const transferencia = valores.metodo === 'transferencia';
@@ -79,7 +96,32 @@ export default function DialogoAbono({ pedido, tienda, onRegistrado, onCerrar, o
     const metodo = e.target.value;
     // Con efectivo no se envía comprobante.
     setValores((v) => ({ ...v, metodo, comprobante: metodo === 'transferencia' ? v.comprobante : '' }));
-    setErrores((er) => ({ ...er, metodo: undefined, comprobante: undefined }));
+    // Con efectivo tampoco se adjunta archivo.
+    if (metodo !== 'transferencia') {
+      setArchivo(null);
+      setRechazado(null);
+    }
+    setErrores((er) => ({ ...er, metodo: undefined, comprobante: undefined, archivo: undefined }));
+  }
+
+  async function elegirArchivo(elegido) {
+    setArchivo(null);
+    setRechazado(null);
+    limpiarError('archivo');
+    if (!elegido) return;
+    const error = await revisarArchivoComprobante(elegido);
+    if (error) {
+      setRechazado(elegido);
+      setErrores((er) => ({ ...er, archivo: error }));
+    } else {
+      setArchivo(elegido);
+    }
+  }
+
+  function quitarArchivo() {
+    setArchivo(null);
+    setRechazado(null);
+    limpiarError('archivo');
   }
 
   function saldoCompleto() {
@@ -97,13 +139,24 @@ export default function DialogoAbono({ pedido, tienda, onRegistrado, onCerrar, o
     e.preventDefault();
     if (enviando) return undefined;
     setErrorGeneral('');
-    const { errores: locales, datos } = validarAbono(valores, { saldo, fechaMinima: minima, hoy });
+    const { errores: validados, datos } = validarAbono(valores, { saldo, fechaMinima: minima, hoy });
+    // Un archivo elegido que no sirvió sigue bloqueando hasta quitarlo o elegir otro.
+    const locales = rechazado && datos?.metodo === 'transferencia' ? { ...validados, archivo: errores.archivo } : validados;
     setErrores(locales);
-    if (!datos) return enfocar(locales);
+    if (!datos || locales.archivo) return enfocar(locales);
 
     setEnviando(true);
     try {
-      const r = await registrarPago({ pedido_id: pedido.pedido_id, ...datos });
+      const cuerpo = { pedido_id: pedido.pedido_id, ...datos };
+      if (archivo && datos.metodo === 'transferencia') {
+        setSubiendo(true);
+        try {
+          cuerpo.archivo = await subirComprobanteAbono(pedido.pedido_id, archivo);
+        } finally {
+          setSubiendo(false);
+        }
+      }
+      const r = await registrarPago(cuerpo);
       onRegistrado(`Abono ${r.pago.numero} registrado. Saldo de la tienda: ${formatearMoneda(r.tienda.saldo_pendiente)}.`);
     } catch (err) {
       setEnviando(false);
@@ -122,7 +175,10 @@ export default function DialogoAbono({ pedido, tienda, onRegistrado, onCerrar, o
         onCambio?.();
         return undefined;
       }
-      const { porCampo, general } = clasificarError(err, CAMPOS);
+      const { porCampo, general } = clasificarError(err, CAMPOS, ERRORES_ARCHIVO);
+      // Si el backend rechazó el archivo (contenido no válido, ya usado...), ya no sirve: hay que volver a elegirlo.
+      // Si solo falló la conexión (subida o almacenamiento caído), se conserva para reintentar.
+      if (porCampo.archivo && !REINTENTABLES.includes(err.codigo)) setArchivo(null);
       setErrores(porCampo);
       setErrorGeneral(general);
       enfocar(porCampo);
@@ -206,6 +262,20 @@ export default function DialogoAbono({ pedido, tienda, onRegistrado, onCerrar, o
               ayuda="Obligatorio con transferencia. Letras, números, espacios y - _ / . #"
             />
           )}
+          {transferencia && (
+            <CampoArchivo
+              etiqueta="Archivo del comprobante (opcional)"
+              name="archivo"
+              accept={ACEPTA_COMPROBANTE}
+              archivo={archivo ?? rechazado}
+              onElegir={elegirArchivo}
+              onQuitar={quitarArchivo}
+              describir={(a) => `${a.name} · ${tamanoLegible(a.size)}`}
+              error={errores.archivo}
+              ayuda={`Foto o PDF de la transferencia: JPG, PNG o PDF, hasta ${tamanoLegible(COMPROBANTE_MAX_BYTES)}.`}
+              disabled={enviando}
+            />
+          )}
           <CampoArea
             etiqueta="Observación (opcional)"
             name="observacion"
@@ -219,7 +289,7 @@ export default function DialogoAbono({ pedido, tienda, onRegistrado, onCerrar, o
           <Boton variante="secundario" onClick={onCerrar} disabled={enviando}>
             Cancelar
           </Boton>
-          <Boton type="submit" cargando={enviando} textoCargando="Registrando…" disabled={aCentavos(saldo) <= 0}>
+          <Boton type="submit" cargando={enviando} textoCargando={subiendo ? 'Subiendo comprobante…' : 'Registrando…'} disabled={aCentavos(saldo) <= 0}>
             Registrar abono
           </Boton>
         </div>

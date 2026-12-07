@@ -138,3 +138,25 @@
 .seccion-cobro__pagos {
   margin-top: var(--esp-4);
 }
+
+/* Plan R2: archivo del comprobante */
+.campo-archivo__entrada {
+  padding: 0.35rem;
+  cursor: pointer;
+}
+.campo-archivo__elegido {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.ver-comprobante {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.ver-comprobante .boton--enlace {
+  padding-left: 0;
+}
