@@ -387,6 +387,22 @@ test.describe('Reportes (RF-45 a RF-50, CA-08)', () => {
     await expect(tabla(page, 'Ventas por tienda')).toBeVisible();
   });
 
+  test('W148 (D7-7 B): la cuenta de una tienda con nombre largo (más de 100 caracteres) muestra "Vence" pidiendo el reporte por cliente_id', async ({ page, request }) => {
+    const token = await tokenAdmin(request);
+    const nombre = `E2E Tienda nombre largo ${Date.now().toString(36)} `.padEnd(115, 'x');
+    const tienda = await crearClienteApi(request, token, { nombre, ruta_id: d.ruta.id, limite_credito: 500, plazo_credito_dias: 10 });
+    const pedido = await pedidoEntregado(request, token, { ...d, tienda }, { tipo_pago: 'credito', cantidad: 2 });
+
+    const pedida = page.waitForRequest((r) => /\/api\/reportes\/cuentas-por-cobrar\?/.test(r.url()));
+    await entrarComoAdmin(page, request, `/cobros/tiendas/${tienda.id}`);
+    const url = new URL((await pedida).url());
+    expect(url.searchParams.get('cliente_id')).toBe(String(tienda.id));
+    expect(url.searchParams.has('buscar')).toBe(false);
+    const p = fila(tabla(page, 'Pedidos con saldo pendiente'), pedido.numero);
+    await expect(p).toContainText(formatearDia(sumarDias(hoy, 10)));
+    await expect(p).toContainText('Al día');
+  });
+
   test('W147 (D7-7 B): el plazo de pago se escribe al crear y editar la tienda, se valida y sale en su ficha', async ({ page, request }) => {
     await entrarComoAdmin(page, request, '/tiendas');
     const nombre = `E2E Tienda Plazo ${Date.now().toString(36)}`;

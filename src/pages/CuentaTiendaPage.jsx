@@ -67,12 +67,12 @@ export default function CuentaTiendaPage() {
     return () => control.abort();
   }, [id, idValido, recarga]);
 
-  // Vencimiento por pedido (D7-7 B): el reporte no filtra por tienda; se busca por nombre y se elige por id.
-  const nombreTienda = cuenta?.tienda?.nombre;
+  // Vencimiento por pedido (D7-7 B): el reporte de cuentas filtrado por esta tienda (cliente_id), no por nombre.
+  const tiendaCargada = Boolean(cuenta?.tienda);
   useEffect(() => {
-    if (!nombreTienda) return undefined;
+    if (!tiendaCargada || !idValido) return undefined;
     const control = new AbortController();
-    reporteCuentas({ buscar: nombreTienda }, { signal: control.signal })
+    reporteCuentas({ cliente_id: id }, { signal: control.signal })
       .then((d) => {
         const mia = (d?.items ?? []).find((c) => String(c.cliente_id) === String(id));
         setVencimientos(mia ? mapasVencimiento({ items: [mia] }).porPedido : new Map());
@@ -81,7 +81,7 @@ export default function CuentaTiendaPage() {
         if (e?.name !== 'AbortError') setVencimientos(null);
       });
     return () => control.abort();
-  }, [nombreTienda, id, recarga]);
+  }, [tiendaCargada, idValido, id, recarga]);
 
   if (noExiste) {
     return (
