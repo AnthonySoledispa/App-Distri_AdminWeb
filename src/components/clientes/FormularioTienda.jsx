@@ -12,7 +12,7 @@ import CampoSelect from '../ui/CampoSelect.jsx';
 import Alerta from '../ui/Alerta.jsx';
 import DialogoConfirmacion from '../ui/DialogoConfirmacion.jsx';
 
-const CAMPOS = ['nombre', 'contacto', 'telefono', 'direccion', 'ruta_id', 'limite_credito'];
+const CAMPOS = ['nombre', 'contacto', 'telefono', 'direccion', 'ruta_id', 'limite_credito', 'plazo_credito_dias'];
 const CAMPO_POR_CODIGO = { CLIENTE_DUPLICADO: 'nombre', RUTA_INACTIVA: 'ruta_id', RUTA_NO_ENCONTRADA: 'ruta_id' };
 
 /** Opciones de ruta: solo activas, más la actual de la tienda aunque esté inactiva. */
@@ -33,6 +33,7 @@ export default function FormularioTienda({ tienda, rutas, onGuardado, onCerrar, 
     direccion: tienda?.direccion ?? '',
     ruta_id: tienda?.ruta_id ? String(tienda.ruta_id) : '',
     limite_credito: tienda ? String(tienda.limite_credito).replace('.', ',') : '0',
+    plazo_credito_dias: String(tienda?.plazo_credito_dias ?? 0),
   });
   const [errores, setErrores] = useState({});
   const [errorGeneral, setErrorGeneral] = useState('');
@@ -157,6 +158,17 @@ export default function FormularioTienda({ tienda, rutas, onGuardado, onCerrar, 
               onChange={cambia('limite_credito')}
               error={errores.limite_credito}
               ayuda="0 = solo contado"
+              autoComplete="off"
+            />
+            <CampoTexto
+              etiqueta="Plazo de pago (días)"
+              name="plazo_credito_dias"
+              inputMode="numeric"
+              value={valores.plazo_credito_dias}
+              onChange={cambia('plazo_credito_dias')}
+              error={errores.plazo_credito_dias}
+              ayuda="0 = sin plazo, máximo 90. Cuenta desde el día de la entrega."
+              maxLength={2}
               autoComplete="off"
             />
           </div>

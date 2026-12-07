@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listarRutas } from '../services/api/rutas.js';
 import { listarCuentas } from '../services/api/cobros.js';
+import { reporteCuentas } from '../services/api/reportes.js';
 import { formatearMoneda } from '../utils/formato.js';
+import { mapasVencimiento } from '../utils/reportes.js';
 import { mensajeError } from '../utils/mensajesError.js';
 import { useParametrosUrl } from '../hooks/useParametrosUrl.js';
 import Boton from '../components/ui/Boton.jsx';
@@ -21,6 +23,7 @@ export default function CuentasPorCobrarPage() {
   const [error, setError] = useState('');
   const [recarga, setRecarga] = useState(0);
   const [rutas, setRutas] = useState([]);
+  const [vencimientos, setVencimientos] = useState(null); // Map por tienda (Módulo 7); null si no se pudo leer
 
   const recargar = useCallback(() => setRecarga((n) => n + 1), []);
 
@@ -50,6 +53,17 @@ export default function CuentasPorCobrarPage() {
       });
     return () => control.abort();
   }, [buscar, rutaId, estado, incluirSinSaldo, orden, recarga]);
+
+  // Vence / vencido (Módulo 7, D7-7 B): el plazo vive en el reporte, no en /cuentas-por-cobrar. Si falla, no se muestra la columna.
+  useEffect(() => {
+    const control = new AbortController();
+    reporteCuentas({ buscar, ruta_id: rutaId }, { signal: control.signal })
+      .then((d) => setVencimientos(mapasVencimiento(d).porTienda))
+      .catch((e) => {
+        if (e?.name !== 'AbortError') setVencimientos(null);
+      });
+    return () => control.abort();
+  }, [buscar, rutaId, recarga]);
 
   const limpiarFiltros = useCallback(() => limpiar(CLAVES), [limpiar]);
   const hayFiltros = Boolean(buscar || rutaId || estado || incluirSinSaldo);
@@ -96,6 +110,7 @@ export default function CuentasPorCobrarPage() {
           <TablaCuentas
             cuentas={datos.items}
             ocupado={cargando}
+            vencimientos={vencimientos}
             vacioTexto={hayFiltros ? 'No hay cuentas que coincidan con los filtros.' : 'No hay cuentas por cobrar.'}
           />
         </div>

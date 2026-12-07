@@ -22,7 +22,7 @@ const SECCIONES = [
   { etiqueta: 'Pedidos', icono: 'pedidos', ruta: '/pedidos' },
   { etiqueta: 'Rutas', icono: 'rutas', ruta: '/rutas' },
   { etiqueta: 'Cobros', icono: 'cobros', ruta: '/cobros' },
-  { etiqueta: 'Reportes', icono: 'reportes' },
+  { etiqueta: 'Reportes', icono: 'reportes', ruta: '/reportes' },
   { etiqueta: 'Usuarios', icono: 'usuarios', ruta: '/usuarios' },
 ];
 
