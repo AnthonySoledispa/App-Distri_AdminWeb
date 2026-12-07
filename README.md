@@ -50,6 +50,9 @@ El puerto **5173 es obligatorio** (`strictPort`): el backend solo admite CORS de
   - Las pruebas del Módulo 6 (`tests/e2e/cobros.spec.js`, ayudas en `tests/e2e/datosCobros.js`) crean por la API una ruta con el repartidor de prueba asignado hoy, una tienda, un producto y pedidos `E2E ...`, los despachan y el **repartidor de prueba confirma la entrega con su propio token** (login `movil`), como en la app. Un pedido **al contado** se confirma enviando su cobro por el total exacto, leído del pedido (el backend lo exige siempre). El `globalTeardown` borra primero los pagos de esos pedidos y luego lo demás. La lista larga de pagos y el 503 se simulan con `page.route`.
   - Las pruebas del archivo del comprobante (plan R2, `tests/e2e/comprobantes.spec.js`, W133 a W135) usan un **R2 simulado** (`tests/e2e/r2Simulado.js`, puerto **3199**, también debe estar libre) que Playwright levanta como un servidor más; el backend de pruebas recibe variables `R2_*` de prueba que apuntan a él (no son claves reales y pisan las del `.env`). El navegador sube de verdad con la URL firmada, el backend verifica el contenido real y "Ver comprobante" abre el archivo. Los fallos de subida se simulan con `page.route`. Sin internet ni cuenta de Cloudflare.
   - **Usuarios de prueba:** al terminar, el `globalTeardown` (script `limpiar-datos-e2e.js` del backend) borra los usuarios `e2e.%@prueba.local` que **no tengan historial** en ninguna tabla (ni pedidos, pagos o movimientos, ni haber creado una tienda o entregado un pedido: varias FK son `SET NULL` y borrarlos vaciaría ese dato). Las sesiones se borran en cascada. Las cuentas `TEST_ADMIN_*` / `TEST_REPARTIDOR_*` nunca se borran. Para ver qué borraría sin cambiar nada: `npm run limpiar:e2e -- --simular` en el backend.
+  - **W15 es sensible al tiempo** (`tests/e2e/sesion.spec.js`): espera el cierre de sesión por inactividad y, con la máquina
+    cargada, puede fallar (visto en msedge, 07/12/2026). Si falla sola, repítala con `npx playwright test --last-failed` antes de
+    investigar.
   - Para correr un solo navegador: `npx playwright test --project=chrome` o `--project=msedge`; para un solo archivo, `npx playwright test --project=chrome tests/e2e/pedidos.spec.js`.
 - **Cómo correrlas:** `npm test` (vitest, unitarias) y `npm run test:e2e` o `npx playwright test --project=chrome` (E2E; no requieren tener levantados el backend :3000 ni el panel :5173).
   - **Para la suite completa de E2E, deje encendida solo MariaDB (XAMPP)** y cierre el backend normal (:3000), el panel normal (`npm run dev`, :5173) y la app web del repartidor (:5175) si estaban abiertos. Playwright levanta sus propios servidores en :3100 y :5174; con los normales también encendidos, el equipo va más cargado y aparecieron `page.goto` que superaban los 30 s en pruebas distintas en cada corrida (con solo MariaDB encendida no pasó). No se suben los tiempos de espera: se libera el equipo.
@@ -238,13 +241,13 @@ reportes; el repartidor recibe 403 en la API.
 
 - `tests/unit/reportes.test.js` (Vitest, U38): atajos de fecha en zona de Ecuador (cambio de mes y de año), rango, armado de los
   filtros de cada pestaña, enlaces, totales en centavos, textos de vencimiento y plazo del formulario de tienda.
-- `tests/e2e/reportes.spec.js` (Playwright, W136 a W147, CA-08): crea por la API una ruta con dos tiendas, entregas a crédito y al
+- `tests/e2e/reportes.spec.js` (Playwright, W136 a W148, CA-08): crea por la API una ruta con dos tiendas, entregas a crédito y al
   contado (totales conocidos: 3 pedidos, $30 contado, $150 crédito, $180) y comprueba el inicio, ventas por tienda/ruta/producto,
   más vendidos, stock, cuentas por cobrar, vencimientos, PDF (nombre, `%PDF` y contenido), permisos del repartidor, filtros, errores y
   el plazo de pago. Los vencidos se simulan con `page.route` porque la API no permite entregar en el pasado. Los datos `E2E` los borra
   el `globalTeardown`.
-- **Manuales pendientes:** M32 comparar un reporte con pedidos contados a mano; M33 abrir el PDF e imprimirlo; M34 pantalla de
-  1366x768 y zoom 200 %; M35 lector de pantalla en las tablas y las pestañas.
+- **Manuales pendientes:** M36 comparar un reporte con pedidos contados a mano; M37 abrir el PDF e imprimirlo; M38 pantalla de
+  1366x768 y zoom 200 %; M39 lector de pantalla en las tablas y las pestañas. (M32 a M35 son las del Módulo 6.)
 
 ## Avisos push al repartidor (plan Firebase)
 
