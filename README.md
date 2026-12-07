@@ -211,6 +211,13 @@ Para hacer a mano por el usuario:
 - [ ] **M34** `/cobros`, la cuenta de una tienda y `/cobros/pagos` cargan en menos de 3 s.
 - [ ] **M35** Montos con muchos decimales o pegados con coma de miles.
 
+## Avisos push al repartidor (plan Firebase)
+
+Sin cambios en el panel: al **despachar** un pedido o al **asignar, cambiar o eliminar** una asignación en *Rutas del día*
+(de hoy en adelante), el backend envía un aviso al teléfono del repartidor después de guardar. El panel responde igual
+aunque el aviso falle o Firebase no esté configurado. Los avisos nunca llevan montos. La configuración está en el README del
+backend ("Notificaciones push") y el comportamiento en el teléfono, en el README de la app.
+
 ## Estructura
 
 ```
