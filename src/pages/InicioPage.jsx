@@ -8,9 +8,8 @@ const MODULOS = [
   { nombre: 'Tiendas', detalle: 'Clientes, crédito y datos de contacto.', ruta: '/tiendas', accion: 'Gestionar tiendas' },
   { nombre: 'Pedidos', detalle: 'Registro y validación de stock y crédito.', ruta: '/pedidos', accion: 'Gestionar pedidos' },
   { nombre: 'Despachos y rutas', detalle: 'Asignación de rutas a repartidores.', ruta: '/rutas', accion: 'Organizar rutas' },
-  { nombre: 'Ventas y cobros', detalle: 'Entregas, pagos y saldos pendientes.' },
+  { nombre: 'Ventas y cobros', detalle: 'Entregas, pagos y saldos pendientes.', ruta: '/cobros', accion: 'Gestionar cobros' },
   { nombre: 'Reportes', detalle: 'Ventas, inventario y cobranza.' },
-  { nombre: 'Agentes de IA', detalle: 'Sugerencias de reposición y cobro.' },
 ];
 
 export default function InicioPage() {
@@ -21,7 +20,7 @@ export default function InicioPage() {
     <>
       <div className="inicio__saludo">
         <h2>Bienvenido, {usuario?.nombre}</h2>
-        <p>Ya puede gestionar usuarios, productos con su inventario, tiendas, pedidos y rutas del día. Las demás secciones se activarán en este orden.</p>
+        <p>Ya puede gestionar usuarios, productos con su inventario, tiendas, pedidos, rutas del día y cobros. Las demás secciones se activarán en este orden.</p>
       </div>
 
       <section className="hoja-ruta" aria-labelledby="hoja-ruta-titulo">

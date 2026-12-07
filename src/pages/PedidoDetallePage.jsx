@@ -15,6 +15,7 @@ import DialogoConfirmacion from '../components/ui/DialogoConfirmacion.jsx';
 import TablaLineasPedido from '../components/pedidos/TablaLineasPedido.jsx';
 import HistorialEstados from '../components/pedidos/HistorialEstados.jsx';
 import DialogoDespacho from '../components/pedidos/DialogoDespacho.jsx';
+import SeccionCobro from '../components/cobros/SeccionCobro.jsx';
 
 const ID_MOTIVO = 'motivo-cancelacion';
 
@@ -317,6 +318,8 @@ export default function PedidoDetallePage() {
           <TablaLineasPedido lineas={p.lineas} total={p.total} />
         </div>
       </section>
+
+      <SeccionCobro pedido={p} onAviso={mostrarAviso} onRecargar={recargar} />
 
       <section className="seccion" aria-labelledby="titulo-historial">
         <div className="seccion__titulo">

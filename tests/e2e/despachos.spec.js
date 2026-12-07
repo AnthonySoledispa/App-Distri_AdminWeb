@@ -3,7 +3,7 @@ import { API, TEXTO, conAuth, entrarComoAdmin, hayCredenciales, hayRepartidor, i
 import { DIAS_SEMANA, diaSemana, hoyLocal } from '../../src/utils/despachos.js';
 import { readFileSync } from 'node:fs';
 import { crearClienteApi, estadoClienteApi, json } from './datosClientes.js';
-import { crearPedidoApi } from './datosPedidos.js';
+import { crearPedidoApi, totalPedidoApi } from './datosPedidos.js';
 import { crearProductoApi, datosBase, enPantalla, obtenerProductoApi } from './datosInventario.js';
 import {
   crearAsignacionApi,
@@ -393,9 +393,14 @@ test.describe('Despachos: D3, D5, D13 y sesión', () => {
     const { pedido: entregado } = await pedidoDespachadoApi(request, token, { ruta, fecha: hoy });
     const { pedido: pendiente } = await pedidoDespachadoApi(request, token, { ruta, fecha: hoy });
 
-    // R1 confirma una entrega (app móvil: login 'movil').
+    // R1 confirma una entrega (app móvil: login 'movil'). Desde el M6 un pedido al contado se confirma con su cobro
+    // por el total exacto (regla D2 del backend): el total se lee del pedido, no se fija a mano.
     const sesionR1 = await loginApi(request, repartidor, 'movil');
-    const confirmada = await request.patch(`${API}/repartidor/entregas/${entregado.id}/confirmar`, { ...conAuth(sesionR1.token), data: {} });
+    const total = await totalPedidoApi(request, token, entregado.id);
+    const confirmada = await request.patch(`${API}/repartidor/entregas/${entregado.id}/confirmar`, {
+      ...conAuth(sesionR1.token),
+      data: { cobro: { monto: total, metodo: 'efectivo' } },
+    });
     expect(confirmada.status()).toBe(200);
 
     // El administrador cambia el repartidor de la ruta a R2 por la UI.

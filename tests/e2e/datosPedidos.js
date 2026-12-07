@@ -18,6 +18,14 @@ export async function crearPedidoApi(request, token, datos) {
   return cuerpo.data;
 }
 
+/** Total actual de un pedido leído de GET /pedidos/:id (número). Lanza un error si el backend lo rechaza. */
+export async function totalPedidoApi(request, token, id) {
+  const r = await request.get(`${API}/pedidos/${id}`, conAuth(token));
+  const cuerpo = await r.json();
+  if (!cuerpo.ok) throw new Error(`GET /pedidos/${id} falló (${r.status()} ${cuerpo.codigo}).`);
+  return Number(cuerpo.data.total);
+}
+
 /** Tienda y productos reales con stock; unidad entera (prodA, $10) y unidad decimal (prodB, $3,50). */
 export async function prepararDatos(request, { limite = 100, stockEntero = 20, stockDecimal = 10 } = {}) {
   const token = await tokenAdmin(request);

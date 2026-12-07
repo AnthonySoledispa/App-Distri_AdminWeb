@@ -62,6 +62,18 @@ export const MENSAJES = {
   ASIGNACION_PASADA: 'No se puede cambiar el repartidor de una asignación de un día pasado sin entregas pendientes.',
   RUTA_CON_ASIGNACIONES: 'No se puede desactivar: la ruta tiene repartidores asignados desde hoy en adelante. Quite esas asignaciones primero.',
   NOTA_NO_DISPONIBLE: 'La nota de entrega solo existe para pedidos despachados o entregados.',
+  ABONO_EXCEDE_SALDO: 'El abono supera el saldo pendiente del pedido.',
+  PEDIDO_NO_ABONABLE: 'Solo se registran abonos a pedidos a crédito ya entregados.',
+  PEDIDO_CONTADO_NO_ABONABLE: 'Los pedidos al contado se cobran al entregar.',
+  PAGO_NO_ENCONTRADO: 'El pago no existe.',
+  PAGO_YA_ANULADO: 'Este pago ya estaba anulado.',
+  PAGO_NO_ANULABLE: 'Los cobros al contado no se anulan.',
+  // Plan R2: archivo del comprobante.
+  ALMACENAMIENTO_NO_CONFIGURADO: 'El archivo del comprobante no está disponible en este servidor. Registre el abono sin archivo.',
+  ALMACENAMIENTO_NO_DISPONIBLE: 'No se pudo contactar el almacenamiento de comprobantes. Intente de nuevo.',
+  SUBIDA_FALLIDA: 'No se pudo subir el archivo del comprobante. Intente de nuevo o quite el archivo.',
+  COMPROBANTE_YA_USADO: 'Este archivo de comprobante ya está vinculado a otro pago. Vuelva a adjuntarlo.',
+  COMPROBANTE_NO_ENCONTRADO: 'Este pago no tiene archivo de comprobante.',
 };
 
 export const CODIGOS_CLIENTES = [
@@ -113,6 +125,17 @@ export const CODIGOS_INVENTARIO = [
   'LOTE_NO_APLICA',
   'LOTE_CADUCIDAD_DISTINTA',
   'PRODUCTO_SIN_LOTES',
+];
+
+export const CODIGOS_COBROS = ['ABONO_EXCEDE_SALDO', 'PEDIDO_NO_ABONABLE', 'PAGO_NO_ENCONTRADO', 'PAGO_YA_ANULADO', 'PAGO_NO_ANULABLE'];
+
+// Plan R2. Van antes que el 503 genérico: ALMACENAMIENTO_* son 503 pero con un mensaje propio.
+export const CODIGOS_COMPROBANTES = [
+  'ALMACENAMIENTO_NO_CONFIGURADO',
+  'ALMACENAMIENTO_NO_DISPONIBLE',
+  'SUBIDA_FALLIDA',
+  'COMPROBANTE_YA_USADO',
+  'COMPROBANTE_NO_ENCONTRADO',
 ];
 
 const CODIGOS_CONEXION = ['RED', 'TIEMPO_AGOTADO', 'RESPUESTA_INVALIDA'];
@@ -169,6 +192,16 @@ export function mensajeError(e) {
       return e.detalles?.credito_disponible != null && e.detalles?.monto != null
         ? `Crédito disponible: ${formatearMoneda(e.detalles.credito_disponible)}; total del pedido: ${formatearMoneda(e.detalles.monto)}.`
         : MENSAJES.CREDITO_INSUFICIENTE;
+    case 'ABONO_EXCEDE_SALDO': {
+      // detalles.saldo_pedido: el saldo actual del pedido, leído por el backend con el pedido bloqueado.
+      const saldo = e.detalles?.saldo_pedido;
+      if (saldo === undefined || saldo === null) return MENSAJES.ABONO_EXCEDE_SALDO;
+      return Math.round(Number(saldo) * 100) === 0
+        ? 'El pedido no tiene saldo pendiente.'
+        : `${MENSAJES.ABONO_EXCEDE_SALDO} Saldo: ${formatearMoneda(saldo)}.`;
+    }
+    case 'PEDIDO_NO_ABONABLE':
+      return e.detalles?.tipo_pago === 'contado' ? MENSAJES.PEDIDO_CONTADO_NO_ABONABLE : MENSAJES.PEDIDO_NO_ABONABLE;
     case 'PRODUCTO_INACTIVO':
       // Desde un pedido el backend indica el producto (detalles.producto_id) y el mensaje trae su nombre.
       return e.detalles?.producto_id != null && e.mensaje ? e.mensaje : MENSAJES.PRODUCTO_INACTIVO;
@@ -177,7 +210,9 @@ export function mensajeError(e) {
         CODIGOS_INVENTARIO.includes(e.codigo) ||
         CODIGOS_CLIENTES.includes(e.codigo) ||
         CODIGOS_PEDIDOS.includes(e.codigo) ||
-        CODIGOS_DESPACHOS.includes(e.codigo)
+        CODIGOS_DESPACHOS.includes(e.codigo) ||
+        CODIGOS_COBROS.includes(e.codigo) ||
+        CODIGOS_COMPROBANTES.includes(e.codigo)
       )
         return MENSAJES[e.codigo];
       if (esServicioNoDisponible(e)) return MENSAJES.SERVICIO_NO_DISPONIBLE;

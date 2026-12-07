@@ -177,6 +177,9 @@ export default function TiendaDetallePage() {
               Nuevo pedido
             </Boton>
           )}
+          <Link to={`/cobros/tiendas/${t.id}`} className="boton boton--secundario">
+            Ver cuenta por cobrar
+          </Link>
           <Boton variante="secundario" onClick={abrirEdicion} cargando={abriendoEdicion} textoCargando="Abriendo…">
             Editar
           </Boton>

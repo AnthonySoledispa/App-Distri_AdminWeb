@@ -13,7 +13,6 @@ const ICONOS = {
   cobros: 'M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 10v.01M18 14v.01',
   reportes: 'M5 20V10M10 20V4M15 20v-7M20 20v-4M3 20h18',
   usuarios: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14c1.8.8 3 2.6 3 6',
-  agentes: 'M7 8h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM12 4v4M9.5 13v1M14.5 13v1M3 13v2M21 13v2',
 };
 
 const SECCIONES = [
@@ -22,10 +21,9 @@ const SECCIONES = [
   { etiqueta: 'Tiendas', icono: 'tiendas', ruta: '/tiendas' },
   { etiqueta: 'Pedidos', icono: 'pedidos', ruta: '/pedidos' },
   { etiqueta: 'Rutas', icono: 'rutas', ruta: '/rutas' },
-  { etiqueta: 'Cobros', icono: 'cobros' },
+  { etiqueta: 'Cobros', icono: 'cobros', ruta: '/cobros' },
   { etiqueta: 'Reportes', icono: 'reportes' },
   { etiqueta: 'Usuarios', icono: 'usuarios', ruta: '/usuarios' },
-  { etiqueta: 'Agentes IA', icono: 'agentes' },
 ];
 
 function Icono({ nombre }) {
