@@ -22,6 +22,7 @@ import AsignacionDetallePage from './pages/AsignacionDetallePage.jsx';
 import CuentasPorCobrarPage from './pages/CuentasPorCobrarPage.jsx';
 import CuentaTiendaPage from './pages/CuentaTiendaPage.jsx';
 import PagosPage from './pages/PagosPage.jsx';
+import ReportesPage from './pages/ReportesPage.jsx';
 import NoEncontradoPage from './pages/NoEncontradoPage.jsx';
 
 export default function App() {
@@ -52,6 +53,7 @@ export default function App() {
               <Route path="cobros" element={<CuentasPorCobrarPage />} />
               <Route path="cobros/pagos" element={<PagosPage />} />
               <Route path="cobros/tiendas/:id" element={<CuentaTiendaPage />} />
+              <Route path="reportes" element={<ReportesPage />} />
             </Route>
           </Route>
           <Route path="*" element={<NoEncontradoPage />} />

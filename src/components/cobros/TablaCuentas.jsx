@@ -1,10 +1,27 @@
 import { Link } from 'react-router';
 import { formatearDia, formatearMoneda } from '../../utils/formato.js';
 import { textoAntiguedad } from '../../utils/cobros.js';
+import { estadoVencimiento } from '../../utils/reportes.js';
 import Insignia from '../ui/Insignia.jsx';
 
-/** Tabla de cuentas por cobrar (RF-43): una fila por tienda con su saldo desglosado. */
-export default function TablaCuentas({ cuentas, ocupado, vacioTexto }) {
+function CeldaVence({ datos }) {
+  if (!datos || !datos.vence) return <td>{datos ? 'Sin plazo' : '—'}</td>;
+  const estado = estadoVencimiento(datos.vence, datos.diasMax);
+  return (
+    <td>
+      {formatearDia(datos.vence)}
+      <span className="tabla__sub">
+        <Insignia variante={estado.variante}>{estado.texto}</Insignia>
+      </span>
+    </td>
+  );
+}
+
+/**
+ * Tabla de cuentas por cobrar (RF-43): una fila por tienda con su saldo desglosado. Con `vencimientos` (mapa por tienda
+ * de /reportes/cuentas-por-cobrar, D7-7 B) agrega la columna "Vence" con la etiqueta de vencido.
+ */
+export default function TablaCuentas({ cuentas, ocupado, vacioTexto, vencimientos }) {
   return (
     <div className="tabla-caja">
       <p className="tabla-contador" aria-live="polite">
@@ -26,6 +43,7 @@ export default function TablaCuentas({ cuentas, ocupado, vacioTexto }) {
                 <th scope="col" className="tabla__num">Crédito disponible</th>
                 <th scope="col">Antigüedad</th>
                 <th scope="col">Último pago</th>
+                {vencimientos && <th scope="col">Vence</th>}
                 <th scope="col">Acciones</th>
               </tr>
             </thead>
@@ -55,6 +73,7 @@ export default function TablaCuentas({ cuentas, ocupado, vacioTexto }) {
                     {c.fecha_mas_antigua && <span className="tabla__sub">Desde {formatearDia(c.fecha_mas_antigua)}</span>}
                   </td>
                   <td>{c.ultimo_pago ? formatearDia(c.ultimo_pago) : 'Sin pagos'}</td>
+                  {vencimientos && <CeldaVence datos={vencimientos.get(c.cliente_id)} />}
                   <td>
                     <Link
                       to={`/cobros/tiendas/${c.cliente_id}`}

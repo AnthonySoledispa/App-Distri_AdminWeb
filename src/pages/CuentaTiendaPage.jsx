@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { obtenerCuenta } from '../services/api/cobros.js';
+import { reporteCuentas } from '../services/api/reportes.js';
+import { mapasVencimiento } from '../utils/reportes.js';
 import { formatearMoneda } from '../utils/formato.js';
 import { mensajeError } from '../utils/mensajesError.js';
 import { etiquetaEstado } from '../utils/validacionesUsuario.js';
@@ -28,6 +30,7 @@ export default function CuentaTiendaPage() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [recarga, setRecarga] = useState(0);
+  const [vencimientos, setVencimientos] = useState(null); // Map pedido_id -> vencimiento (Módulo 7)
   const [abonando, setAbonando] = useState(null); // fila del pedido con el diálogo de abono abierto
   const [anulando, setAnulando] = useState(null); // pago con el diálogo de anulación abierto
   const { aviso, mostrarAviso } = useAviso();
@@ -41,6 +44,7 @@ export default function CuentaTiendaPage() {
     setError('');
     setAbonando(null);
     setAnulando(null);
+    setVencimientos(null);
   }, [id, idValido]);
 
   useEffect(() => {
@@ -62,6 +66,22 @@ export default function CuentaTiendaPage() {
       });
     return () => control.abort();
   }, [id, idValido, recarga]);
+
+  // Vencimiento por pedido (D7-7 B): el reporte de cuentas filtrado por esta tienda (cliente_id), no por nombre.
+  const tiendaCargada = Boolean(cuenta?.tienda);
+  useEffect(() => {
+    if (!tiendaCargada || !idValido) return undefined;
+    const control = new AbortController();
+    reporteCuentas({ cliente_id: id }, { signal: control.signal })
+      .then((d) => {
+        const mia = (d?.items ?? []).find((c) => String(c.cliente_id) === String(id));
+        setVencimientos(mia ? mapasVencimiento({ items: [mia] }).porPedido : new Map());
+      })
+      .catch((e) => {
+        if (e?.name !== 'AbortError') setVencimientos(null);
+      });
+    return () => control.abort();
+  }, [tiendaCargada, idValido, id, recarga]);
 
   if (noExiste) {
     return (
@@ -151,7 +171,7 @@ export default function CuentaTiendaPage() {
           <h3 id="titulo-pedidos-saldo">Pedidos con saldo</h3>
         </div>
         <div className="tabla-caja">
-          <TablaPedidosConSaldo pedidos={pedidos} ocupado={cargando} onAbonar={setAbonando} />
+          <TablaPedidosConSaldo pedidos={pedidos} ocupado={cargando} onAbonar={setAbonando} vencimientos={vencimientos} />
         </div>
       </section>
 

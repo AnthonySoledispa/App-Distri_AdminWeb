@@ -1,6 +1,6 @@
 # DistriGO – Panel web de administración (AdminWeb)
 
-Panel web del **administrador** de DistriGO. Módulo 1 (Autenticación y usuarios, RF-01 a RF-08): inicio de sesión, cierre de sesión, control de inactividad y gestión de usuarios (listar, filtrar, crear, editar, activar y desactivar). Módulo 2 (Productos e inventario, RF-09 a RF-19): productos, categorías, unidades, entradas, ajustes, lotes y caducidad, movimientos y alertas. Módulo 3 (Clientes, RF-20 a RF-24): tiendas, rutas de reparto, crédito y historial de compras. Módulo 4 (Pedidos, RF-25 a RF-31): alta, lista, ficha y cancelación. Módulo 5 (Despachos y rutas, RF-32 a RF-38): días de visita, asignación de repartidores, despacho y nota de entrega en PDF. Módulo 6 (Ventas y cobros, RF-39 a RF-43): cuentas por cobrar, cuenta de cada tienda, lista de pagos, abonos a crédito y anulación de abonos.
+Panel web del **administrador** de DistriGO. Módulo 1 (Autenticación y usuarios, RF-01 a RF-08): inicio de sesión, cierre de sesión, control de inactividad y gestión de usuarios (listar, filtrar, crear, editar, activar y desactivar). Módulo 2 (Productos e inventario, RF-09 a RF-19): productos, categorías, unidades, entradas, ajustes, lotes y caducidad, movimientos y alertas. Módulo 3 (Clientes, RF-20 a RF-24): tiendas, rutas de reparto, crédito y historial de compras. Módulo 4 (Pedidos, RF-25 a RF-31): alta, lista, ficha y cancelación. Módulo 5 (Despachos y rutas, RF-32 a RF-38): días de visita, asignación de repartidores, despacho y nota de entrega en PDF. Módulo 6 (Ventas y cobros, RF-39 a RF-43): cuentas por cobrar, cuenta de cada tienda, lista de pagos, abonos a crédito y anulación de abonos. Módulo 7 (Reportes, RF-45 a RF-50): panel de inicio, reportes de ventas, más vendidos, stock y cuentas por cobrar con PDF, y plazo de pago por tienda.
 
 Stack: React 19 + Vite 8 (JavaScript) y react-router 7. Diseño propio con CSS y variables, sin frameworks de UI. Toda la lógica y los permisos viven en el backend; este panel solo consume su API REST.
 
@@ -39,7 +39,7 @@ El puerto **5173 es obligatorio** (`strictPort`): el backend solo admite CORS de
 
 ## Pruebas
 
-- **Unitarias** (`tests/unit`): cliente HTTP, validaciones (usuarios, inventario y clientes), formato, alertas, mensajes de error y archivo del comprobante (`comprobantes.test.js`, U37). Corren en entorno `node`.
+- **Unitarias** (`tests/unit`): cliente HTTP, validaciones (usuarios, inventario y clientes), formato, alertas, mensajes de error y archivo del comprobante (`comprobantes.test.js`, U37) y reportes (`reportes.test.js`, U38). Corren en entorno `node`.
 - **E2E** (`tests/e2e`): Playwright levanta su propio entorno aislado: una instancia del backend (`node src/server.js` en `../App_DistriGo_Backen`, puerto 3100, `LOGIN_MAX_INTENTOS=1000`, CORS para `http://localhost:5174`; el resto sale del `.env` del backend, que debe tener MySQL disponible) y Vite en el puerto 5174 apuntando a `http://localhost:3100/api`. No usa ni afecta al backend de :3000 ni al `npm run dev` de :5173, pero los puertos 3100 y 5174 deben estar libres. La URL de la API para las ayudas de prueba se puede cambiar con `E2E_API_URL` (por defecto `http://localhost:3100/api`).
   - Las credenciales se leen de variables de entorno `E2E_ADMIN_CORREO`, `E2E_ADMIN_CONTRASENA`, `E2E_ADMIN_NOMBRE` y `E2E_REPARTIDOR_*`. Si faltan, se leen `TEST_ADMIN_*` y `TEST_REPARTIDOR_*` del `.env` del backend (`../App_DistriGo_Backen/.env`). Nunca se imprimen.
   - Como el backend de pruebas es propio y con el límite de logins elevado, repetir la suite no produce 429.
@@ -50,6 +50,9 @@ El puerto **5173 es obligatorio** (`strictPort`): el backend solo admite CORS de
   - Las pruebas del Módulo 6 (`tests/e2e/cobros.spec.js`, ayudas en `tests/e2e/datosCobros.js`) crean por la API una ruta con el repartidor de prueba asignado hoy, una tienda, un producto y pedidos `E2E ...`, los despachan y el **repartidor de prueba confirma la entrega con su propio token** (login `movil`), como en la app. Un pedido **al contado** se confirma enviando su cobro por el total exacto, leído del pedido (el backend lo exige siempre). El `globalTeardown` borra primero los pagos de esos pedidos y luego lo demás. La lista larga de pagos y el 503 se simulan con `page.route`.
   - Las pruebas del archivo del comprobante (plan R2, `tests/e2e/comprobantes.spec.js`, W133 a W135) usan un **R2 simulado** (`tests/e2e/r2Simulado.js`, puerto **3199**, también debe estar libre) que Playwright levanta como un servidor más; el backend de pruebas recibe variables `R2_*` de prueba que apuntan a él (no son claves reales y pisan las del `.env`). El navegador sube de verdad con la URL firmada, el backend verifica el contenido real y "Ver comprobante" abre el archivo. Los fallos de subida se simulan con `page.route`. Sin internet ni cuenta de Cloudflare.
   - **Usuarios de prueba:** al terminar, el `globalTeardown` (script `limpiar-datos-e2e.js` del backend) borra los usuarios `e2e.%@prueba.local` que **no tengan historial** en ninguna tabla (ni pedidos, pagos o movimientos, ni haber creado una tienda o entregado un pedido: varias FK son `SET NULL` y borrarlos vaciaría ese dato). Las sesiones se borran en cascada. Las cuentas `TEST_ADMIN_*` / `TEST_REPARTIDOR_*` nunca se borran. Para ver qué borraría sin cambiar nada: `npm run limpiar:e2e -- --simular` en el backend.
+  - **W15 es sensible al tiempo** (`tests/e2e/sesion.spec.js`): espera el cierre de sesión por inactividad y, con la máquina
+    cargada, puede fallar (visto en msedge, 07/12/2026). Si falla sola, repítala con `npx playwright test --last-failed` antes de
+    investigar.
   - Para correr un solo navegador: `npx playwright test --project=chrome` o `--project=msedge`; para un solo archivo, `npx playwright test --project=chrome tests/e2e/pedidos.spec.js`.
 - **Cómo correrlas:** `npm test` (vitest, unitarias) y `npm run test:e2e` o `npx playwright test --project=chrome` (E2E; no requieren tener levantados el backend :3000 ni el panel :5173).
   - **Para la suite completa de E2E, deje encendida solo MariaDB (XAMPP)** y cierre el backend normal (:3000), el panel normal (`npm run dev`, :5173) y la app web del repartidor (:5175) si estaban abiertos. Playwright levanta sus propios servidores en :3100 y :5174; con los normales también encendidos, el equipo va más cargado y aparecieron `page.goto` que superaban los 30 s en pruebas distintas en cada corrida (con solo MariaDB encendida no pasó). No se suben los tiempos de espera: se libera el equipo.
@@ -211,6 +214,41 @@ Para hacer a mano por el usuario:
 - [ ] **M34** `/cobros`, la cuenta de una tienda y `/cobros/pagos` cargan en menos de 3 s.
 - [ ] **M35** Montos con muchos decimales o pegados con coma de miles.
 
+## Reportes (Módulo 7)
+
+Requiere el backend del Módulo 7 y su script `database/08_plazo_credito.sql` (plazo de pago por tienda). Solo el administrador ve
+reportes; el repartidor recibe 403 en la API.
+
+- **Inicio** (`/`): cuatro tarjetas con `GET /api/reportes/inicio`: ventas de hoy (total y número de entregas), pedidos pendientes
+  (y los que van en camino), stock bajo (los 5 más críticos) y total por cobrar (con lo exigible y lo vencido). Cada tarjeta lleva
+  a su detalle; el botón "Actualizar" vuelve a pedir el resumen y debajo quedan los accesos rápidos a los módulos.
+- **Reportes** (`/reportes`, en la barra lateral): pestañas **Ventas** (por tienda, producto o ruta), **Más vendidos**, **Stock actual**
+  y **Cuentas por cobrar**, con roles ARIA (`tablist`/`tab`/`tabpanel`) y flechas, Inicio y Fin del teclado.
+- **Filtros en la URL** (se pueden compartir y sobreviven a F5): `tipo`, `agrupar`, `desde`, `hasta`, `ruta_id`, `cliente_id`,
+  `categoria_id`, `limite`, `criterio`, `estado`, `solo_bajo`, `buscar`. Sin fechas rige el mes actual hasta hoy. Atajos Hoy, Esta
+  semana (de lunes a hoy), Este mes y Mes anterior, siempre con el día de Ecuador. El rango máximo es 366 días y no admite fechas
+  futuras; los errores del backend salen junto a cada campo.
+- **Totales** al pie de cada tabla, calculados por el backend en centavos (el panel no suma dinero con decimales).
+- **Descargar PDF**: pide `/api/reportes/<reporte>/pdf` con el token y guarda el archivo con el nombre que manda el backend
+  (`reporte-ventas-tienda-2026-12-01_2026-12-07.pdf`). El botón se bloquea mientras se genera y un fallo se avisa en pantalla.
+- **Plazo de pago (D7-7 B):** campo "Plazo de pago (días)" al crear y editar una tienda (0 = sin plazo, máximo 90) y en su ficha de
+  crédito. En Reportes > Cuentas por cobrar, en `/cobros` y en la cuenta de cada tienda aparece "Vence" y la etiqueta
+  **Vencido hace N días**; el reporte trae además la antigüedad de la deuda exigible por tramos (sin plazo, al día, 1-15, 16-30 y más
+  de 30 días) y el total vencido sale en el inicio. El vencimiento por pedido lo da `/api/reportes/cuentas-por-cobrar` (el
+  `/api/cuentas-por-cobrar` del Módulo 6 no lo trae).
+
+### Pruebas del Módulo 7
+
+- `tests/unit/reportes.test.js` (Vitest, U38): atajos de fecha en zona de Ecuador (cambio de mes y de año), rango, armado de los
+  filtros de cada pestaña, enlaces, totales en centavos, textos de vencimiento y plazo del formulario de tienda.
+- `tests/e2e/reportes.spec.js` (Playwright, W136 a W148, CA-08): crea por la API una ruta con dos tiendas, entregas a crédito y al
+  contado (totales conocidos: 3 pedidos, $30 contado, $150 crédito, $180) y comprueba el inicio, ventas por tienda/ruta/producto,
+  más vendidos, stock, cuentas por cobrar, vencimientos, PDF (nombre, `%PDF` y contenido), permisos del repartidor, filtros, errores y
+  el plazo de pago. Los vencidos se simulan con `page.route` porque la API no permite entregar en el pasado. Los datos `E2E` los borra
+  el `globalTeardown`.
+- **Manuales pendientes:** M36 comparar un reporte con pedidos contados a mano; M37 abrir el PDF e imprimirlo; M38 pantalla de
+  1366x768 y zoom 200 %; M39 lector de pantalla en las tablas y las pestañas. (M32 a M35 son las del Módulo 6.)
+
 ## Avisos push al repartidor (plan Firebase)
 
 Sin cambios en el panel: al **despachar** un pedido o al **asignar, cambiar o eliminar** una asignación en *Rutas del día*
@@ -223,10 +261,10 @@ backend ("Notificaciones push") y el comportamiento en el teléfono, en el READM
 ```
 src/
   assets/        logo reducido
-  components/    layout/ (barra lateral, cabecera), ui/ (botones, campos, modal...), sesion/, usuarios/, inventario/, clientes/, pedidos/, despachos/, cobros/
+  components/    layout/ (barra lateral, cabecera), ui/ (botones, campos, modal...), sesion/, usuarios/, inventario/, clientes/, pedidos/, despachos/, cobros/, reportes/
   context/       AuthContext (sesión, inactividad), AlertasInventarioContext (contador de alertas) y sus hooks
   hooks/         useAviso, useParametrosUrl
-  pages/         Login, Inicio, Usuarios, Productos, Ficha de producto, Movimientos, Alertas, Categorías y unidades, Tiendas, Ficha de tienda, Rutas (CRUD), Rutas del día, Hoja de ruta, Pedidos, Nuevo pedido, Ficha de pedido, Cuentas por cobrar, Cuenta de la tienda, Pagos, 404
+  pages/         Login, Inicio, Usuarios, Productos, Ficha de producto, Movimientos, Alertas, Categorías y unidades, Tiendas, Ficha de tienda, Rutas (CRUD), Rutas del día, Hoja de ruta, Pedidos, Nuevo pedido, Ficha de pedido, Cuentas por cobrar, Cuenta de la tienda, Pagos, Reportes, 404
   routes/        RutaProtegida, RutaPublica
   services/      api/ (cliente HTTP, auth, usuarios) y almacenSesion
   styles/        variables, base, layout, componentes, login, inventario, clientes
@@ -239,6 +277,6 @@ tests/           unit/ y e2e/
 - **Sesión:** el token JWT se guarda en `sessionStorage` (sobrevive a F5 y se borra al cerrar la pestaña). La contraseña nunca se guarda.
 - **Inactividad:** el backend cierra la sesión tras 30 minutos sin peticiones. El panel avisa 60 segundos antes; ratón y teclado no renuevan la sesión, solo "Seguir conectado".
 - **Pantalla mínima:** 768 px (tablet). Por debajo de 1024 px la barra lateral se abre con el botón "Menú".
-- **Secciones futuras:** Reportes aparece deshabilitada ("Próximamente") hasta su módulo.
+- **Secciones:** las siete secciones de la barra lateral ya están activas (Reportes desde el Módulo 7).
 - **Logo:** `src/assets/logo-distrigo.png` (320x320) y `public/favicon.png` (64x64) son reducciones del logo original de `Contexto/`.
 - **Instalación de dependencias:** `vitest@5.1.0` falla en `npm install` desde cero por un error de resolución de peers de npm 11; el `package-lock.json` incluido evita el problema (use `npm ci` o `npm install` con el lock presente).

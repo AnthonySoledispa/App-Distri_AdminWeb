@@ -1,9 +1,11 @@
 import { formatearMoneda } from '../../utils/formato.js';
+import { textoPlazo } from '../../utils/reportes.js';
 import Alerta from '../ui/Alerta.jsx';
 
-/** Límite, saldo pendiente y crédito disponible de una tienda (RF-23). */
+/** Límite, plazo de pago, saldo pendiente y crédito disponible de una tienda (RF-23, D7-7 B). */
 export default function ResumenCredito({ tienda }) {
   const soloContado = Number(tienda.limite_credito) === 0;
+  const plazo = textoPlazo(tienda.plazo_credito_dias);
   return (
     <section className="resumen-credito" aria-labelledby="titulo-credito">
       <h3 id="titulo-credito">Crédito</h3>
@@ -16,6 +18,12 @@ export default function ResumenCredito({ tienda }) {
           <dt>Límite de crédito</dt>
           <dd>{formatearMoneda(tienda.limite_credito)}</dd>
         </div>
+        {plazo !== null && (
+          <div>
+            <dt>Plazo de pago</dt>
+            <dd>{plazo}</dd>
+          </div>
+        )}
         <div>
           <dt>Saldo pendiente</dt>
           <dd>{formatearMoneda(tienda.saldo_pendiente)}</dd>

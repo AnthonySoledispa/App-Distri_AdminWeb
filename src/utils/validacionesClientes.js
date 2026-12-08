@@ -1,5 +1,6 @@
 // Validaciones del Módulo 3 en la interfaz (mismas reglas que el backend, que valida de nuevo).
 import { aNumero, parsearCantidad } from './validacionesInventario.js';
+import { errorPlazo } from './reportes.js';
 
 export const MAX_LIMITE = 99999999.99;
 const REGEX_TELEFONO = /^0(9\d{8}|[2-7]\d{7})$/;
@@ -52,6 +53,11 @@ export function validarTienda(valores) {
   if (direccion) errores.direccion = direccion;
   const limite = parsearCantidad(valores.limite_credito, opcionesLimite);
   if (limite.error) errores.limite_credito = limite.error;
+  // Plazo de pago (Módulo 7, D7-7 B): solo se valida si el formulario lo trae.
+  if (valores.plazo_credito_dias !== undefined) {
+    const plazo = errorPlazo(valores.plazo_credito_dias);
+    if (plazo) errores.plazo_credito_dias = plazo;
+  }
   return errores;
 }
 
@@ -86,6 +92,10 @@ export function camposCambiadosTienda(original, valores) {
   if (ruta !== (original.ruta_id ?? null)) cambios.ruta_id = ruta;
   const limite = aNumero(valores.limite_credito);
   if (limite !== Number(original.limite_credito)) cambios.limite_credito = limite;
+  if (valores.plazo_credito_dias !== undefined) {
+    const plazo = Number(String(valores.plazo_credito_dias).trim());
+    if (plazo !== Number(original.plazo_credito_dias ?? 0)) cambios.plazo_credito_dias = plazo;
+  }
   return cambios;
 }
 
@@ -100,5 +110,8 @@ export function cuerpoNuevaTienda(valores) {
   };
   const ruta = rutaIdDe(valores.ruta_id);
   if (ruta !== null) cuerpo.ruta_id = ruta;
+  // El plazo 0 (sin plazo) es el valor por defecto del backend: solo se envía si hay plazo.
+  const plazo = Number(String(valores.plazo_credito_dias ?? 0).trim());
+  if (plazo > 0) cuerpo.plazo_credito_dias = plazo;
   return cuerpo;
 }
