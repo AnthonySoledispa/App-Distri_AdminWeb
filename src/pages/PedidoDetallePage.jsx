@@ -15,6 +15,7 @@ import DialogoConfirmacion from '../components/ui/DialogoConfirmacion.jsx';
 import TablaLineasPedido from '../components/pedidos/TablaLineasPedido.jsx';
 import HistorialEstados from '../components/pedidos/HistorialEstados.jsx';
 import DialogoDespacho from '../components/pedidos/DialogoDespacho.jsx';
+import { useAlertasInventario } from '../context/useAlertasInventario.js';
 import SeccionCobro from '../components/cobros/SeccionCobro.jsx';
 
 const ID_MOTIVO = 'motivo-cancelacion';
@@ -30,6 +31,7 @@ export default function PedidoDetallePage() {
   const [noExiste, setNoExiste] = useState(!idValido);
   const [error, setError] = useState('');
   const [recarga, setRecarga] = useState(0);
+  const { recargarAlertas } = useAlertasInventario();
 
   const [dialogo, setDialogo] = useState(false);
   const [motivo, setMotivo] = useState('');
@@ -87,6 +89,8 @@ export default function PedidoDetallePage() {
   function despachado(actualizado) {
     setPedido(actualizado);
     setDespachando(false);
+    // El despacho descuenta stock: el contador de alertas se actualiza enseguida.
+    recargarAlertas();
     const nota = actualizado.despacho?.nota_numero;
     mostrarAviso(nota ? `Pedido despachado. Nota ${nota} generada.` : 'Pedido despachado.');
   }

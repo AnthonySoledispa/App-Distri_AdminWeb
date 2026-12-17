@@ -1,11 +1,13 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 import { obtenerAlertas } from '../services/api/inventario.js';
 
 export const AlertasInventarioContext = createContext(null);
 
 /**
  * Totales de alertas de inventario para el contador de la barra lateral.
- * Se carga al montar el panel y cuando una pantalla llama a recargarAlertas().
+ * Se carga al montar el panel, al cambiar de pantalla (p. ej. después de despachar en Rutas)
+ * y cuando una pantalla llama a recargarAlertas().
  * Si la carga falla, `totales` queda en null y no se interrumpe nada más.
  */
 export function AlertasInventarioProvider({ children }) {
@@ -22,12 +24,17 @@ export function AlertasInventarioProvider({ children }) {
     }
   }, []);
 
+  const { pathname } = useLocation();
   useEffect(() => {
     recargarAlertas();
-    return () => {
+  }, [recargarAlertas, pathname]);
+
+  useEffect(
+    () => () => {
       contador.current += 1;
-    };
-  }, [recargarAlertas]);
+    },
+    [],
+  );
 
   const valor = useMemo(() => ({ totales, recargarAlertas }), [totales, recargarAlertas]);
   return <AlertasInventarioContext.Provider value={valor}>{children}</AlertasInventarioContext.Provider>;
