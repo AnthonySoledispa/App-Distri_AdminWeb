@@ -1,0 +1,47 @@
+/* Módulo 8: mapas de OpenStreetMap (Leaflet). */
+.mapa {
+  position: relative;
+  height: 320px;
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--color-superficie-2);
+}
+.mapa--formulario { height: 260px; margin-top: var(--esp-2); }
+.mapa__lienzo { height: 100%; width: 100%; }
+.mapa .leaflet-container { font-family: var(--fuente); }
+
+/* Pin: gota azul de la marca con borde blanco. */
+.mapa-pin { background: none; border: 0; }
+.mapa-pin__punta {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 26px;
+  height: 26px;
+  transform: translateX(-50%) rotate(-45deg);
+  border-radius: 50% 50% 50% 0;
+  background: var(--color-principal);
+  border: 3px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mapa-pin--entregado .mapa-pin__punta { background: var(--color-exito-texto); }
+.mapa-pin__numero {
+  transform: rotate(45deg);
+  color: #fff;
+  font: 700 12px/1 var(--fuente);
+}
+
+.campo-ubicacion__acciones { display: flex; flex-wrap: wrap; gap: var(--esp-2); align-items: center; margin-top: var(--esp-2); }
+.campo-ubicacion__nota { color: var(--color-texto-suave); font-size: 0.85rem; }
+.mapa-sin-ubicacion { margin-top: var(--esp-3); color: var(--color-texto-suave); }
+.mapa-sin-ubicacion ul { margin: var(--esp-1) 0 0; padding-left: var(--esp-5); }
+
+/* Módulo 8: pago a repartidores. */
+.formulario__fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 var(--esp-3); }
+.repartidores__totales { display: flex; flex-wrap: wrap; gap: var(--esp-4); margin-bottom: var(--esp-3); }
+.repartidores__acciones { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
+.repartidores__pendiente { font-weight: 700; color: var(--color-alerta-texto); }

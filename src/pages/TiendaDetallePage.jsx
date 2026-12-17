@@ -18,6 +18,8 @@ import ResumenCredito from '../components/clientes/ResumenCredito.jsx';
 import TablaCompras from '../components/clientes/TablaCompras.jsx';
 import FormularioTienda from '../components/clientes/FormularioTienda.jsx';
 import { textoRuta } from '../components/clientes/TablaTiendas.jsx';
+import MapaParadas from '../components/mapa/MapaParadas.jsx';
+import { enlaceGoogleMaps, textoUbicacion, tieneUbicacion } from '../utils/ubicacion.js';
 
 const LIMITE = 20;
 const CLAVES = ['desde', 'hasta'];
@@ -210,7 +212,26 @@ export default function TiendaDetallePage() {
               <dt>Ruta</dt>
               <dd>{textoRuta(t)}</dd>
             </div>
+            <div>
+              <dt>Ubicación</dt>
+              <dd>
+                {tieneUbicacion(t) ? (
+                  <a href={enlaceGoogleMaps(t.latitud, t.longitud)} target="_blank" rel="noopener noreferrer" className="tabla__enlace">
+                    {textoUbicacion(t.latitud, t.longitud)}
+                  </a>
+                ) : (
+                  'Sin ubicación'
+                )}
+              </dd>
+            </div>
           </dl>
+          {tieneUbicacion(t) && (
+            <MapaParadas
+              alto={220}
+              etiqueta="Ubicación de la tienda en el mapa"
+              paradas={[{ clave: t.id, numero: 1, titulo: t.nombre, detalle: t.direccion, latitud: t.latitud, longitud: t.longitud }]}
+            />
+          )}
         </section>
         <ResumenCredito tienda={t} />
       </div>

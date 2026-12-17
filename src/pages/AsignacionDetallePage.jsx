@@ -11,6 +11,8 @@ import Alerta from '../components/ui/Alerta.jsx';
 import Cargando from '../components/ui/Cargando.jsx';
 import Insignia from '../components/ui/Insignia.jsx';
 import DialogoCambiarRepartidor from '../components/despachos/DialogoCambiarRepartidor.jsx';
+import MapaParadas from '../components/mapa/MapaParadas.jsx';
+import { tieneUbicacion } from '../utils/ubicacion.js';
 
 export default function AsignacionDetallePage() {
   const { id } = useParams();
@@ -86,6 +88,15 @@ export default function AsignacionDetallePage() {
 
   const a = asignacion;
   const pedidos = Array.isArray(a.pedidos) ? a.pedidos : [];
+  // Módulo 8: una parada por pedido, numerada en el orden de la hoja de ruta.
+  const paradas = pedidos
+    .map((p, i) => ({ ...p, orden: i + 1 }))
+    .filter(tieneUbicacion)
+    .map((p) => ({
+      clave: p.id, numero: p.orden, titulo: p.cliente_nombre, detalle: p.direccion, total: p.total,
+      latitud: p.latitud, longitud: p.longitud, entregado: p.estado === 'entregado',
+    }));
+  const sinUbicacion = pedidos.map((p, i) => ({ ...p, orden: i + 1 })).filter((p) => !tieneUbicacion(p));
 
   return (
     <>
@@ -151,6 +162,7 @@ export default function AsignacionDetallePage() {
                 <caption className="solo-lectores">Pedidos de la asignación</caption>
                 <thead>
                   <tr>
+                    <th scope="col">N.º</th>
                     <th scope="col">Pedido</th>
                     <th scope="col">Tienda</th>
                     <th scope="col">Dirección</th>
@@ -163,8 +175,9 @@ export default function AsignacionDetallePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {pedidos.map((p) => (
+                  {pedidos.map((p, i) => (
                     <tr key={p.id}>
+                      <td>{i + 1}</td>
                       <td>
                         <Link to={`/pedidos/${p.id}`} className="tabla__enlace">
                           {p.numero}
@@ -190,6 +203,31 @@ export default function AsignacionDetallePage() {
           )}
         </div>
       </section>
+
+      {pedidos.length > 0 && (
+        <section className="seccion" aria-labelledby="titulo-mapa-ruta">
+          <div className="seccion__titulo">
+            <h3 id="titulo-mapa-ruta">Mapa de la ruta</h3>
+          </div>
+          <div className="tabla-caja">
+            {paradas.length > 0 ? (
+              <MapaParadas paradas={paradas} etiqueta="Mapa de las tiendas de la ruta" />
+            ) : (
+              <p className="estado-vacio">Ninguna tienda de esta ruta tiene ubicación. Márquela en Tiendas → Editar.</p>
+            )}
+            {paradas.length > 0 && sinUbicacion.length > 0 && (
+              <div className="mapa-sin-ubicacion">
+                Sin ubicación en el mapa:
+                <ul>
+                  {sinUbicacion.map((p) => (
+                    <li key={p.id}>{p.orden}. {p.cliente_nombre} ({p.direccion || 'sin dirección'})</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {aviso && (
         <Alerta tipo={aviso.tipo} className="aviso-flotante">

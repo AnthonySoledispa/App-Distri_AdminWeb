@@ -8,6 +8,7 @@ export default function SubnavCobros() {
         Cuentas por cobrar
       </NavLink>
       <NavLink to="/cobros/pagos">Pagos</NavLink>
+      <NavLink to="/cobros/repartidores">Pago a repartidores</NavLink>
     </nav>
   );
 }

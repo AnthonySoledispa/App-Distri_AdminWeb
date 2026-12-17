@@ -11,5 +11,6 @@ import './styles/pedidos.css';
 import './styles/despachos.css';
 import './styles/cobros.css';
 import './styles/reportes.css';
+import './styles/mapa.css';
 
 createRoot(document.getElementById('root')).render(<App />);

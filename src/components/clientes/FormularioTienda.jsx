@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { actualizarCliente, crearCliente } from '../../services/api/clientes.js';
 import { clasificarError } from '../../utils/erroresFormulario.js';
 import { formatearMoneda } from '../../utils/formato.js';
@@ -11,8 +11,10 @@ import CampoTexto from '../ui/CampoTexto.jsx';
 import CampoSelect from '../ui/CampoSelect.jsx';
 import Alerta from '../ui/Alerta.jsx';
 import DialogoConfirmacion from '../ui/DialogoConfirmacion.jsx';
+import MapaUbicacion from '../mapa/MapaUbicacion.jsx';
+import { enlaceGoogleMaps, parsearUbicacion, textoUbicacion } from '../../utils/ubicacion.js';
 
-const CAMPOS = ['nombre', 'contacto', 'telefono', 'direccion', 'ruta_id', 'limite_credito', 'plazo_credito_dias'];
+const CAMPOS = ['nombre', 'contacto', 'telefono', 'direccion', 'ubicacion', 'ruta_id', 'limite_credito', 'plazo_credito_dias'];
 const CAMPO_POR_CODIGO = { CLIENTE_DUPLICADO: 'nombre', RUTA_INACTIVA: 'ruta_id', RUTA_NO_ENCONTRADA: 'ruta_id' };
 
 /** Opciones de ruta: solo activas, más la actual de la tienda aunque esté inactiva. */
@@ -34,6 +36,7 @@ export default function FormularioTienda({ tienda, rutas, onGuardado, onCerrar, 
     ruta_id: tienda?.ruta_id ? String(tienda.ruta_id) : '',
     limite_credito: tienda ? String(tienda.limite_credito).replace('.', ',') : '0',
     plazo_credito_dias: String(tienda?.plazo_credito_dias ?? 0),
+    ubicacion: textoUbicacion(tienda?.latitud, tienda?.longitud),
   });
   const [errores, setErrores] = useState({});
   const [errorGeneral, setErrorGeneral] = useState('');
@@ -45,6 +48,14 @@ export default function FormularioTienda({ tienda, rutas, onGuardado, onCerrar, 
     setValores((v) => ({ ...v, [campo]: e.target.value }));
     if (errores[campo]) setErrores((er) => ({ ...er, [campo]: undefined }));
   };
+
+  // Clic o arrastre en el mapa: escribe las coordenadas en el campo (el pin y el campo siempre coinciden).
+  const elegirEnMapa = useCallback((lat, lng) => {
+    setValores((v) => ({ ...v, ubicacion: textoUbicacion(lat, lng) }));
+    setErrores((er) => (er.ubicacion ? { ...er, ubicacion: undefined } : er));
+  }, []);
+  const punto = parsearUbicacion(valores.ubicacion).valor;
+  const posicion = punto ? [punto.latitud, punto.longitud] : null;
 
   function enfocar(mapa) {
     const campo = CAMPOS.find((c) => mapa[c]);
@@ -64,7 +75,12 @@ export default function FormularioTienda({ tienda, rutas, onGuardado, onCerrar, 
         onNoExiste(MENSAJES.CLIENTE_NO_ENCONTRADO);
         return;
       }
-      const { porCampo, general } = clasificarError(err, CAMPOS, CAMPO_POR_CODIGO);
+      const { porCampo, general } = clasificarError(err, [...CAMPOS, 'latitud', 'longitud'], CAMPO_POR_CODIGO);
+      // El backend nombra latitud/longitud; en el formulario son un solo campo.
+      const errUbicacion = porCampo.latitud ?? porCampo.longitud;
+      delete porCampo.latitud;
+      delete porCampo.longitud;
+      if (errUbicacion) porCampo.ubicacion = errUbicacion;
       setErrores(porCampo);
       setErrorGeneral(general);
       enfocar(porCampo);
@@ -142,6 +158,34 @@ export default function FormularioTienda({ tienda, rutas, onGuardado, onCerrar, 
               maxLength={255}
               autoComplete="off"
             />
+            <div className="campo-ubicacion">
+              <CampoTexto
+                etiqueta="Ubicación en el mapa (opcional)"
+                name="ubicacion"
+                value={valores.ubicacion}
+                onChange={cambia('ubicacion')}
+                error={errores.ubicacion}
+                ayuda="Haga clic en el mapa o arrastre el pin. También puede pegar las coordenadas de Google Maps (mantenga presionado el lugar y cópielas)."
+                placeholder="-0.6953, -80.0936"
+                maxLength={60}
+                autoComplete="off"
+              />
+              <MapaUbicacion posicion={posicion} onElegir={elegirEnMapa} deshabilitado={enviando} />
+              <div className="campo-ubicacion__acciones">
+                {posicion ? (
+                  <>
+                    <a href={enlaceGoogleMaps(posicion[0], posicion[1])} target="_blank" rel="noopener noreferrer" className="tabla__enlace">
+                      Ver en Google Maps
+                    </a>
+                    <Boton variante="secundario" onClick={() => elegirEnMapa(null, null)} disabled={enviando}>
+                      Quitar ubicación
+                    </Boton>
+                  </>
+                ) : (
+                  <span className="campo-ubicacion__nota">Sin ubicación: el repartidor solo verá la dirección.</span>
+                )}
+              </div>
+            </div>
             <CampoSelect
               etiqueta="Ruta"
               name="ruta_id"

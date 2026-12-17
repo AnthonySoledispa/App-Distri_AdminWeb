@@ -1,6 +1,7 @@
 // Validaciones del Módulo 3 en la interfaz (mismas reglas que el backend, que valida de nuevo).
 import { aNumero, parsearCantidad } from './validacionesInventario.js';
 import { errorPlazo } from './reportes.js';
+import { parsearUbicacion } from './ubicacion.js';
 
 export const MAX_LIMITE = 99999999.99;
 const REGEX_TELEFONO = /^0(9\d{8}|[2-7]\d{7})$/;
@@ -58,6 +59,11 @@ export function validarTienda(valores) {
     const plazo = errorPlazo(valores.plazo_credito_dias);
     if (plazo) errores.plazo_credito_dias = plazo;
   }
+  // Ubicación (Módulo 8): opcional; solo se valida si el formulario la trae.
+  if (valores.ubicacion !== undefined) {
+    const u = parsearUbicacion(valores.ubicacion);
+    if (u.error) errores.ubicacion = u.error;
+  }
   return errores;
 }
 
@@ -96,6 +102,14 @@ export function camposCambiadosTienda(original, valores) {
     const plazo = Number(String(valores.plazo_credito_dias).trim());
     if (plazo !== Number(original.plazo_credito_dias ?? 0)) cambios.plazo_credito_dias = plazo;
   }
+  if (valores.ubicacion !== undefined) {
+    const u = parsearUbicacion(valores.ubicacion).valor ?? null;
+    const lat = u?.latitud ?? null; const lng = u?.longitud ?? null;
+    if (lat !== (original.latitud ?? null) || lng !== (original.longitud ?? null)) {
+      cambios.latitud = lat;
+      cambios.longitud = lng;
+    }
+  }
   return cambios;
 }
 
@@ -113,5 +127,11 @@ export function cuerpoNuevaTienda(valores) {
   // El plazo 0 (sin plazo) es el valor por defecto del backend: solo se envía si hay plazo.
   const plazo = Number(String(valores.plazo_credito_dias ?? 0).trim());
   if (plazo > 0) cuerpo.plazo_credito_dias = plazo;
+  // La ubicación solo se envía si se marcó (sin ubicación = valor por defecto del backend).
+  const u = parsearUbicacion(valores.ubicacion).valor;
+  if (u) {
+    cuerpo.latitud = u.latitud;
+    cuerpo.longitud = u.longitud;
+  }
   return cuerpo;
 }
