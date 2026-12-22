@@ -21,6 +21,27 @@ function IconoOjo({ tachado }) {
   );
 }
 
+/** Sobre: ícono del campo de correo. */
+function IconoCorreo() {
+  return (
+    <svg viewBox="0 0 24 24" focusable="false">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3.5 6.5l8.5 6.5 8.5-6.5" />
+    </svg>
+  );
+}
+
+/** Candado: ícono del campo de contraseña. */
+function IconoCandado() {
+  return (
+    <svg viewBox="0 0 24 24" focusable="false">
+      <rect x="5" y="10.5" width="14" height="10" rx="2" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+      <path d="M12 14.5v2.5" />
+    </svg>
+  );
+}
+
 export default function LoginPage() {
   const { iniciarSesion } = useAuth();
   const navigate = useNavigate();
@@ -101,6 +122,7 @@ export default function LoginPage() {
             <CampoTexto
               ref={refCorreo}
               etiqueta="Correo electrónico"
+              icono={<IconoCorreo />}
               type="email"
               name="correo"
               autoComplete="username"
@@ -116,6 +138,7 @@ export default function LoginPage() {
             <CampoTexto
               ref={refContrasena}
               etiqueta="Contraseña"
+              icono={<IconoCandado />}
               type={verContrasena ? 'text' : 'password'}
               name="contrasena"
               autoComplete="current-password"

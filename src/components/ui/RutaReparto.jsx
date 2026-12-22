@@ -37,9 +37,23 @@ export default function RutaReparto({ className = '' }) {
               </text>
             </>
           )}
-          <text className="ruta__etiqueta" textAnchor="middle" y={p.y < 100 ? -26 : 36}>
-            {p.etiqueta}
-          </text>
+          {p.bodega ? (
+            <text className="ruta__etiqueta" textAnchor="middle" y={36}>
+              {p.etiqueta}
+            </text>
+          ) : (
+            // Tienda: ícono de tienda delante del nombre ("🏪 Tienda 1").
+            <g transform={`translate(0 ${p.y < 100 ? -26 : 36})`}>
+              <g className="ruta__tienda" transform="translate(-37 -12)">
+                <path d="M1 5 L2.5 1 H11.5 L13 5 Z" />
+                <path d="M2 5 V13 H12 V5" />
+                <path d="M5.5 13 V9 H8.5 V13" />
+              </g>
+              <text className="ruta__etiqueta" x="-19">
+                {p.etiqueta}
+              </text>
+            </g>
+          )}
         </g>
       ))}
     </svg>

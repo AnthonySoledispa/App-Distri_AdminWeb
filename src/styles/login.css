@@ -145,6 +145,13 @@
   fill: rgba(255, 255, 255, 0.85);
   font: 500 13px var(--fuente);
 }
+.ruta__tienda path {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
 .ruta__parada {
   animation: ruta-parada 0.35s ease-out both;
   animation-delay: calc(0.25s + var(--i) * 0.42s);

@@ -121,6 +121,36 @@
   gap: var(--esp-2);
 }
 
+/* Campo con ícono a la izquierda (correo, contraseña) */
+.campo--icono .campo__control {
+  position: relative;
+}
+.campo--icono .entrada {
+  padding-left: 44px;
+}
+.campo__icono {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  color: var(--color-texto-suave, #6b7280);
+  pointer-events: none;
+}
+.campo__icono svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.campo--icono:focus-within .campo__icono {
+  color: var(--color-principal);
+}
+
 /* Campo con botón de ojo dentro (contraseña) */
 .campo--ojo .campo__control {
   position: relative;
