@@ -13,6 +13,7 @@ import Insignia from '../components/ui/Insignia.jsx';
 import DialogoCambiarRepartidor from '../components/despachos/DialogoCambiarRepartidor.jsx';
 import MapaParadas from '../components/mapa/MapaParadas.jsx';
 import { tieneUbicacion } from '../utils/ubicacion.js';
+import ConIcono from '../components/ui/ConIcono.jsx';
 
 export default function AsignacionDetallePage() {
   const { id } = useParams();
@@ -184,7 +185,7 @@ export default function AsignacionDetallePage() {
                         </Link>
                       </td>
                       <td>{p.cliente_nombre}</td>
-                      <td>{p.direccion || '—'}</td>
+                      <td>{p.direccion ? <ConIcono icono="ubicacion">{p.direccion}</ConIcono> : '—'}</td>
                       <td>
                         <Insignia variante={`pedido-${p.estado}`}>{ESTADOS_PEDIDO[p.estado] ?? p.estado}</Insignia>
                       </td>

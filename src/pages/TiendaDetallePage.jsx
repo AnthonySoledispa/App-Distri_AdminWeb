@@ -20,6 +20,7 @@ import FormularioTienda from '../components/clientes/FormularioTienda.jsx';
 import { textoRuta } from '../components/clientes/TablaTiendas.jsx';
 import MapaParadas from '../components/mapa/MapaParadas.jsx';
 import { enlaceGoogleMaps, textoUbicacion, tieneUbicacion } from '../utils/ubicacion.js';
+import ConIcono from '../components/ui/ConIcono.jsx';
 
 const LIMITE = 20;
 const CLAVES = ['desde', 'hasta'];
@@ -198,30 +199,40 @@ export default function TiendaDetallePage() {
           <dl className="ficha-producto__datos">
             <div>
               <dt>Persona de contacto</dt>
-              <dd>{t.contacto}</dd>
+              <dd>
+                <ConIcono icono="persona">{t.contacto}</ConIcono>
+              </dd>
             </div>
             <div>
               <dt>Teléfono</dt>
-              <dd>{formatearTelefono(t.telefono)}</dd>
+              <dd>
+                <ConIcono icono="telefono">{formatearTelefono(t.telefono)}</ConIcono>
+              </dd>
             </div>
             <div>
               <dt>Dirección</dt>
-              <dd>{t.direccion}</dd>
+              <dd>
+                <ConIcono icono="ubicacion">{t.direccion}</ConIcono>
+              </dd>
             </div>
             <div>
               <dt>Ruta</dt>
-              <dd>{textoRuta(t)}</dd>
+              <dd>
+                <ConIcono icono="ruta">{textoRuta(t)}</ConIcono>
+              </dd>
             </div>
             <div>
               <dt>Ubicación</dt>
               <dd>
-                {tieneUbicacion(t) ? (
-                  <a href={enlaceGoogleMaps(t.latitud, t.longitud)} target="_blank" rel="noopener noreferrer" className="tabla__enlace">
-                    {textoUbicacion(t.latitud, t.longitud)}
-                  </a>
-                ) : (
-                  'Sin ubicación'
-                )}
+                <ConIcono icono="mapa">
+                  {tieneUbicacion(t) ? (
+                    <a href={enlaceGoogleMaps(t.latitud, t.longitud)} target="_blank" rel="noopener noreferrer" className="tabla__enlace">
+                      {textoUbicacion(t.latitud, t.longitud)}
+                    </a>
+                  ) : (
+                    'Sin ubicación'
+                  )}
+                </ConIcono>
               </dd>
             </div>
           </dl>

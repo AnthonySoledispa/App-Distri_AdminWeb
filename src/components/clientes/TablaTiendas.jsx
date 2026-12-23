@@ -3,6 +3,7 @@ import { etiquetaEstado } from '../../utils/validacionesUsuario.js';
 import { formatearMoneda, formatearTelefono } from '../../utils/formato.js';
 import Insignia from '../ui/Insignia.jsx';
 import Boton from '../ui/Boton.jsx';
+import ConIcono from '../ui/ConIcono.jsx';
 
 /** Texto de la ruta de una tienda: nombre, "(inactiva)" o "Sin ruta". */
 export function textoRuta(t) {
@@ -51,9 +52,15 @@ export default function TablaTiendas({ tiendas, ocupado, vacioTexto, onEditar, o
                         {t.nombre}
                       </Link>
                     </td>
-                    <td>{t.contacto}</td>
-                    <td className="tabla__telefono">{formatearTelefono(t.telefono)}</td>
-                    <td>{textoRuta(t)}</td>
+                    <td>
+                      <ConIcono icono="persona">{t.contacto}</ConIcono>
+                    </td>
+                    <td className="tabla__telefono">
+                      <ConIcono icono="telefono">{formatearTelefono(t.telefono)}</ConIcono>
+                    </td>
+                    <td>
+                      <ConIcono icono="ruta">{textoRuta(t)}</ConIcono>
+                    </td>
                     <td className="tabla__num">{formatearMoneda(t.limite_credito)}</td>
                     <td className="tabla__num">{formatearMoneda(t.saldo_pendiente)}</td>
                     <td className="tabla__num">

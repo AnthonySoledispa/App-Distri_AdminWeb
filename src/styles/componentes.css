@@ -534,3 +534,21 @@
 .estado-error .alerta {
   margin-bottom: var(--esp-3);
 }
+
+/* Texto con ícono de línea fina delante (dirección, teléfono, contacto) */
+.con-icono {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.con-icono__svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 0.1em;
+  fill: none;
+  stroke: var(--color-texto-suave);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
