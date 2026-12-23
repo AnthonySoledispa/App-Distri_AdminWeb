@@ -96,9 +96,34 @@ export default function LoginPage() {
   return (
     <main className="login">
       <section className="login__escena" aria-label="Presentación de DistriGO">
-        <p className="login__nombre">DistriGO</p>
+        <span className="login__destello" aria-hidden="true" />
+        <p className="login__nombre">
+          <span className="login__isotipo" aria-hidden="true">
+            {/* Celular con lista, toldo de tienda, camión y trazo de velocidad (como el logo). */}
+            <svg viewBox="0 0 48 40" focusable="false">
+              {/* Celular */}
+              <rect x="4" y="6" width="13" height="23" rx="2.5" transform="rotate(-10 10.5 17.5)" />
+              <path d="M8 13.5 h5 M8.5 17.5 h5 M9 21.5 h3.5" transform="rotate(-10 10.5 17.5)" />
+              {/* Toldo de tienda */}
+              <path d="M17 13 Q 27 2 37 13 Z" />
+              <path d="M22 13 Q 24.5 7 27 5 M32 13 Q 29.5 7 27 5" />
+              <path d="M17 13 q 2.5 3 5 0 q 2.5 3 5 0 q 2.5 3 5 0 q 2.5 3 5 0" />
+              {/* Camión */}
+              <path d="M19 19 H33 V29 H19 Z" />
+              <path d="M33 22 H39 L43 26 V29 H33" />
+              <path d="M35 23.5 H38.5 L40.5 26 H35 Z" />
+              <circle cx="24" cy="30.5" r="2.3" />
+              <circle cx="38" cy="30.5" r="2.3" />
+              {/* Trazo de velocidad */}
+              <path d="M3 35 Q 24 31 46 35" />
+            </svg>
+          </span>
+          Distri<span className="login__nombre-go">GO</span>
+        </p>
         <div className="login__mensaje">
-          <p className="login__lema">Gestiona, ordena, distribuye.</p>
+          <p className="login__lema">
+            Gestiona, ordena, <span className="login__lema-resalte">distribuye.</span>
+          </p>
           <p className="login__texto">
             Inventario, pedidos, rutas y cobros de su distribuidora en un solo lugar, desde la bodega hasta la
             última tienda.
@@ -123,6 +148,7 @@ export default function LoginPage() {
               ref={refCorreo}
               etiqueta="Correo electrónico"
               icono={<IconoCorreo />}
+              placeholder="ejemplo@distrigo.test"
               type="email"
               name="correo"
               autoComplete="username"
@@ -139,6 +165,7 @@ export default function LoginPage() {
               ref={refContrasena}
               etiqueta="Contraseña"
               icono={<IconoCandado />}
+              placeholder="Mínimo 8 caracteres"
               type={verContrasena ? 'text' : 'password'}
               name="contrasena"
               autoComplete="current-password"

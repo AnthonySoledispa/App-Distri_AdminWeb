@@ -126,7 +126,23 @@
   position: relative;
 }
 .campo--icono .entrada {
-  padding-left: 44px;
+  padding-left: 58px;
+}
+.campo--icono .entrada::placeholder {
+  color: var(--color-texto-suave);
+  opacity: 0.7;
+}
+/* Línea vertical que separa el ícono del texto */
+.campo__icono::after {
+  content: '';
+  position: absolute;
+  left: 30px;
+  top: 50%;
+  width: 1px;
+  height: 22px;
+  transform: translateY(-50%);
+  background: currentColor;
+  opacity: 0.35;
 }
 .campo__icono {
   position: absolute;

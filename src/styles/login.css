@@ -6,56 +6,126 @@
   background: var(--color-fondo);
 }
 
-/* Escena: un plano de la ciudad sobre azul marino */
+/* Escena: red de reparto luminosa sobre azul noche */
 .login__escena {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: var(--esp-10);
+  gap: var(--esp-8);
   padding: var(--esp-10) clamp(32px, 5vw, 72px);
   color: #fff;
-  background-color: var(--color-principal);
+  background-color: #060b33;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    radial-gradient(120% 80% at 85% 10%, #1a1c9a 0%, transparent 60%);
-  background-size: 44px 44px, 44px 44px, auto;
+    radial-gradient(55% 45% at 85% 0%, rgba(42, 125, 255, 0.32), transparent 70%),
+    radial-gradient(50% 40% at 0% 100%, rgba(42, 125, 255, 0.22), transparent 70%),
+    linear-gradient(rgba(120, 180, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 180, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(160deg, #0b1456 0%, #060b33 55%, #040824 100%);
+  background-size: auto, auto, 44px 44px, 44px 44px, auto;
   overflow: hidden;
+  isolation: isolate;
+}
+/* Arcos decorativos: arriba a la derecha y abajo a la izquierda */
+.login__escena::before,
+.login__escena::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: -1;
+}
+.login__escena::before {
+  width: 560px;
+  height: 560px;
+  top: -280px;
+  right: -280px;
+  border: 1px solid rgba(110, 175, 255, 0.28);
+  box-shadow:
+    0 0 0 90px rgba(110, 175, 255, 0.025),
+    0 0 0 91px rgba(110, 175, 255, 0.14);
+}
+.login__escena::after {
+  width: 420px;
+  height: 420px;
+  bottom: -210px;
+  left: -210px;
+  border: 1px solid rgba(110, 175, 255, 0.22);
+  box-shadow: 0 0 0 70px rgba(110, 175, 255, 0.02);
+}
+/* Punto de luz sobre el arco de arriba */
+.login__destello {
+  position: absolute;
+  top: calc(198px - 4px);
+  right: calc(198px - 4px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8fe0ff;
+  box-shadow:
+    0 0 10px 3px rgba(79, 195, 255, 0.8),
+    0 0 30px 8px rgba(79, 195, 255, 0.35);
+  pointer-events: none;
 }
 
 .login__nombre {
-  font-family: var(--fuente-titulo);
-  font-stretch: 112%;
-  font-weight: 800;
-  font-size: 1.375rem;
-  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--fuente);
+  font-weight: 700;
+  font-size: 1.75rem;
+  letter-spacing: 0.005em;
+}
+.login__nombre-go {
+  color: #4fc3ff;
+  margin-left: -10px;
+}
+.login__isotipo {
+  display: grid;
+  place-items: center;
+}
+.login__isotipo svg {
+  width: 52px;
+  height: 44px;
+  fill: none;
+  stroke: #5fcfff;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px rgba(79, 195, 255, 0.85)) drop-shadow(0 0 10px rgba(79, 195, 255, 0.4));
 }
 
 .login__mensaje {
-  max-width: 30rem;
+  max-width: 32rem;
 }
 .login__lema {
-  font-family: var(--fuente-titulo);
-  font-stretch: 72%;
-  font-weight: 700;
-  font-size: clamp(2.75rem, 5vw, 4.25rem);
-  line-height: 0.98;
-  letter-spacing: -0.015em;
+  font-family: var(--fuente);
+  font-weight: 800;
+  font-size: clamp(2.5rem, 4.4vw, 3.75rem);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
   margin-bottom: var(--esp-5);
+}
+.login__lema-resalte {
+  background: linear-gradient(90deg, #7fd4ff, #2a8dff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .login__texto {
   font-size: 1.0625rem;
   line-height: 1.6;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(220, 232, 255, 0.78);
   max-width: 26rem;
 }
 
 .login__ruta {
   width: 100%;
-  max-width: 560px;
+  max-width: 640px;
   height: auto;
   margin-top: auto;
+  overflow: visible;
 }
 
 /* Lado del formulario */
@@ -107,50 +177,144 @@
   border-top: 1px solid var(--color-borde);
 }
 
-/* Ilustración de la ruta (también la usa el inicio) */
-.ruta__sombra {
+/* Ilustración de la ruta */
+.ruta__secundaria {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.14);
+  stroke: rgba(79, 160, 255, 0.28);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.ruta__nodo {
+  fill: #6fc8ff;
+  filter: url(#rr-brillo);
+  opacity: 0.8;
+}
+.ruta__haz {
+  fill: url(#rr-haz);
+}
+.ruta__halo {
+  fill: none;
+  stroke: #3aa8ff;
   stroke-width: 10;
   stroke-linecap: round;
+  opacity: 0.45;
+  filter: url(#rr-halo);
 }
 .ruta__linea {
   fill: none;
-  stroke: var(--color-ruta);
-  stroke-width: 3;
+  stroke: url(#rr-linea);
+  stroke-width: 3.2;
   stroke-linecap: round;
   stroke-dasharray: 1;
   stroke-dashoffset: 0;
   animation: ruta-trazo 1.6s cubic-bezier(0.6, 0, 0.3, 1) 0.2s both;
 }
+.ruta__viajero {
+  fill: #d8f3ff;
+  filter: url(#rr-brillo);
+}
+.ruta__bodega-halo {
+  fill: rgba(79, 195, 255, 0.35);
+  filter: url(#rr-halo);
+}
 .ruta__bodega {
-  fill: #fff;
+  fill: rgba(22, 60, 160, 0.85);
+  stroke: #6fc8ff;
+  stroke-width: 1.6;
 }
 .ruta__icono {
   fill: none;
-  stroke: var(--color-principal);
-  stroke-width: 2;
+  stroke: #fff;
+  stroke-width: 1.8;
   stroke-linejoin: round;
 }
+.ruta__aro {
+  fill: rgba(42, 141, 255, 0.35);
+  filter: url(#rr-halo);
+}
 .ruta__punto {
-  fill: var(--color-ruta);
-  stroke: var(--color-principal);
-  stroke-width: 4;
+  fill: #1e7bff;
+  stroke: #9fdcff;
+  stroke-width: 2;
 }
 .ruta__numero {
   fill: #fff;
-  font: 700 14px var(--fuente);
+  font: 700 13px var(--fuente);
+}
+.ruta__caja {
+  fill: rgba(10, 22, 70, 0.85);
+  stroke: rgba(120, 185, 255, 0.45);
+  stroke-width: 1;
 }
 .ruta__etiqueta {
-  fill: rgba(255, 255, 255, 0.85);
-  font: 500 13px var(--fuente);
+  fill: rgba(235, 243, 255, 0.92);
+  font: 500 12px var(--fuente);
 }
 .ruta__tienda path {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.85);
-  stroke-width: 1.6;
+  stroke: #8fd8ff;
+  stroke-width: 1.5;
   stroke-linejoin: round;
   stroke-linecap: round;
+}
+.ruta__tarjeta > rect:first-child {
+  fill: rgba(14, 30, 90, 0.7);
+  stroke: rgba(120, 185, 255, 0.4);
+  stroke-width: 1;
+}
+.ruta__tarjeta {
+  animation: ruta-flotar 5s ease-in-out infinite;
+}
+.ruta__tarjeta:nth-of-type(2) {
+  animation-delay: -1.7s;
+}
+.ruta__tarjeta:nth-of-type(3) {
+  animation-delay: -3.3s;
+}
+.ruta__barra {
+  fill: rgba(160, 205, 255, 0.75);
+}
+.ruta__barra--tenue {
+  fill: rgba(160, 205, 255, 0.35);
+}
+.ruta__dona-fondo,
+.ruta__dona {
+  fill: none;
+  stroke-width: 3;
+}
+.ruta__dona-fondo {
+  stroke: rgba(160, 205, 255, 0.25);
+}
+.ruta__dona {
+  stroke: #4fc3ff;
+  stroke-dasharray: 68 100;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 134px 95px;
+}
+.ruta__tendencia {
+  fill: none;
+  stroke: #4fc3ff;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ruta__camion-caja {
+  fill: #e3eeff;
+}
+.ruta__camion-cabina {
+  fill: #b8d3ff;
+}
+.ruta__camion-vidrio {
+  fill: #2b4a99;
+}
+.ruta__camion-rueda {
+  fill: #0b1a4a;
+  stroke: #9fc4ff;
+  stroke-width: 1.2;
+}
+.ruta__camion {
+  filter: drop-shadow(0 0 6px rgba(120, 190, 255, 0.45));
 }
 .ruta__parada {
   animation: ruta-parada 0.35s ease-out both;
@@ -174,10 +338,24 @@
   }
 }
 
+@keyframes ruta-flotar {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ruta__linea,
-  .ruta__parada {
+  .ruta__parada,
+  .ruta__tarjeta {
     animation: none;
+  }
+  .ruta__viajero {
+    display: none;
   }
 }
 
